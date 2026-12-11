@@ -12,8 +12,7 @@
 - single test command: `node --test {files}` (test files only, for a build self-check and the contract red check)
 - sandbox notes: black-box tests spawn the real CLI into `mkdtemp` dirs; never write outside them.
 - contract rows: every row of `contract/tests.md` runs before a fast gate opens; a row added
-  later (e.g. from review) is written red first, then built. A contract whose panel raised
-  blockers gets one re-review round before build, and the `contract` note adds `round=<n> blockers=<n>`.
+  later (e.g. from review) is written red first, then built.
 
 ## Guardrails (mirror of installed hooks — deterministic, the agent cannot skip them)
 - `sdlc/specs/**` and archive are write-locked outside ship.

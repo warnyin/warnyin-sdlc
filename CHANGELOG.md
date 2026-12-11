@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **A contract attack that raised a blocker runs once more before build**: `contract.md` step 4 gives
+  the fixed contract one more `sdlc-quality` round when a round raised a blocker (two rounds max), and
+  a clean round goes straight to step 5. The `contract` note now carries `round=<n>`, the attack rounds
+  run before build, and `blockers=<n>`, the blockers they raised in total.
+
 ## 0.32.0 (2026-12-11)
 
 - **A late archive says when no panel saw the code, the contract came late, or a Delta went stale (#19)**:

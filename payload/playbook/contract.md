@@ -27,9 +27,13 @@ status is `new`.
    the contract note then adds `scope=full reason=no-subset`.
 4. Adversarial check instead of human approval: ask the `sdlc-quality` agent to
    attack the contract — uncovered scenarios, untestable rows, missing edge
-   cases vs the delta. Fix findings; one round is usually enough, two max.
+   cases vs the delta. Fix findings. When an attack round raised a blocker, the fixed contract
+   gets one more attack round by `sdlc-quality` before build; two rounds max. When an attack round
+   raises no blocker, the contract goes on to step 5.
 5. `npx @warnyin/sdlc validate <id>` clean → set frontmatter `status: contracted`
-   and `node sdlc/.hooks/journal.mjs note contract tests=<n>`, adding `scope=full reason=no-subset` when step 3 ran the full test command.
+   and `node sdlc/.hooks/journal.mjs note contract tests=<n> round=<n> blockers=<n>`, adding `scope=full reason=no-subset` when step 3 ran the full test command.
+   The note's `round` is the number of attack rounds run before build and `blockers` the number
+   of blockers they raised in total, so a clean first round records `round=1 blockers=0`.
 
 Escalate only if the delta itself turns out ambiguous (back to /sdlc:new step 5).
 
