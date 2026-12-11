@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.33.0 (2026-12-12)
 
 - **A contract attack that raised a blocker runs once more before build**: `contract.md` step 4 gives
   the fixed contract one more `sdlc-quality` round when a round raised a blocker (two rounds max), and
