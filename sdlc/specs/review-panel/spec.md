@@ -135,3 +135,12 @@ later is recorded as a miss of that deferral.
 #### Scenario: a deep change
 - WHEN the first panel runs
 - THEN all four core reviewers run
+
+### Requirement: A review note says how many files the panel saw
+`payload/playbook/review.md` SHALL write `files=<n>` in both step 4 review note command lines, and SHALL state that it is
+the number of paths in the change's diff handed to the panel, and that when `git diff HEAD <tree>` is empty because the change's
+code is already committed, the panel gets the diff of the change's own commits instead and `files` counts those.
+
+#### Scenario: code already committed
+- WHEN review runs on a change whose code was committed before the snapshot
+- THEN the panel gets the change's commits' diff, and the note's `files` counts its paths, never 0 for that reason
