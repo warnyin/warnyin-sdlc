@@ -66,10 +66,13 @@ verify re-checks the signals itself and never counts it as a review. Only this s
    otherwise record one line in the change for the digest. Any file you edit here is a build:
    `node sdlc/.hooks/journal.mjs note build tasks=<n> source=review`, so verify's fast gate
    runs over it before the final gate.
-4. `node sdlc/.hooks/journal.mjs note review blockers=<n> mode=<panel|solo> base=<tree>`. A blocker closed
+4. `node sdlc/.hooks/journal.mjs note review blockers=<n> mode=<panel|solo> files=<n> base=<tree>`.
+   `files=<n>` is the number of paths in the change's diff handed to the panel; when `git diff HEAD <tree>` is
+   empty because the change's code is already committed, the panel gets the diff of the change's own commits
+   instead, and `files` counts those paths. A blocker closed
    without a code change or a panel re-run, by the human's call, is closed in change.md with
    its reason, and the note carries `closed=human`:
-   `node sdlc/.hooks/journal.mjs note review blockers=0 mode=solo closed=human base=<tree>`. The human's
+   `node sdlc/.hooks/journal.mjs note review blockers=0 mode=solo closed=human files=<n> base=<tree>`. The human's
    reason line in change.md starts with `closed=human:` and says why.
    `mode=panel` only when every reviewer that ran — core, and each lens — was an
    independent agent; `mode=solo` when the

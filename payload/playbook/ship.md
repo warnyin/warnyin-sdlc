@@ -9,6 +9,9 @@ split) → run /sdlc:review first, and its pass returns to that final gate.
 1. **Policy check** (`sdlc/harness.md § Autonomy policy`): if this change is NOT
    auto-shippable (deep/hard-floor), show the human a 5-line summary (why, delta
    heads, verify result, cost so far) and wait for approval. Otherwise proceed.
+1b. Before archive, read each Delta against the living spec it merges into and the current code; a part a later
+   change replaced or the owner removed is corrected in change.md, with a line `Superseded at ship (<YYYY-MM-DD>):
+   <requirement> — <what changed and why>` under `## Assumptions`, and the digest names each such line.
 2. Open the gate and archive mechanically:
    `node sdlc/.hooks/journal.mjs open-ship <id>`
    `npx @warnyin/sdlc archive <id>`
@@ -36,6 +39,10 @@ split) → run /sdlc:review first, and its pass returns to that final gate.
    panel's verdict from the author's own.
    When a review note carries `closed=human`, the digest SHALL name each blocker the human
    closed and the reason recorded in change.md.
+   A review note with `files=0` or without `files` is not review evidence, `closed=human` included, and the
+   digest SHALL say no panel saw the change's code.
+   When archive warns that no contract preceded the build, the digest SHALL carry a line naming the gap, and a
+   contract/tests.md written at ship starts with a line saying it was written at ship, after the build.
    When a final-gate verify note carries `reused=yes`, the digest SHALL say the full suite
    ran once, in the fast gate, and was not repeated. When it carries `result=skipped`, the
    digest SHALL say the full suite never ran before ship, and who skipped it (tier or human).

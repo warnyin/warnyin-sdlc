@@ -21,7 +21,7 @@ const RULES = Object.freeze({
   R1b: 'Commit every other open change first, so the snapshot holds this change alone; every path it lists goes to the reviewers.',
   R1c: 'A file that must never reach a reviewer must be untracked and matched by `.gitignore` before the snapshot; a tracked file is in the snapshot whatever `.gitignore` says.',
   R2: "Every review note but the skip note carries that snapshot as `base=<tree>`, and a repeated panel's fix diff comes from `git diff <base> <tree>`, with `<tree>` taken the same way now; if git has pruned `<base>`, the repeated panel gets the change's whole diff instead.",
-  R5: '`node sdlc/.hooks/journal.mjs note review blockers=<n> mode=<panel|solo> base=<tree>`.',
+  R5: '`node sdlc/.hooks/journal.mjs note review blockers=<n> mode=<panel|solo> files=<n> base=<tree>`.',
   V4: 'Mutants are made in a copy of the tree, never in the working tree, so an interrupted run leaves nothing mutated.',
   R3: "The human's reason line in change.md starts with `closed=human:` and says why.",
   R4: 'Each lens reviewer is handed this rule with its brief.',

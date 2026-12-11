@@ -38,7 +38,7 @@ const RULES = Object.freeze({
   S11: "Hand each reviewer the change's own diff, never a bare `git diff HEAD` while another change is uncommitted in the same tree.",
   S12: 'Only this stage writes a `review` note, its skip note included; no other stage writes one.',
   S13: "A repeated panel's fix diff runs from the previous review note: everything edited since it.",
-  S14: "A blocker closed without a code change or a panel re-run, by the human's call, is closed in change.md with its reason, and the note carries `closed=human`: `node sdlc/.hooks/journal.mjs note review blockers=0 mode=solo closed=human base=<tree>`.",
+  S14: "A blocker closed without a code change or a panel re-run, by the human's call, is closed in change.md with its reason, and the note carries `closed=human`: `node sdlc/.hooks/journal.mjs note review blockers=0 mode=solo closed=human files=<n> base=<tree>`.",
   S15: 'A lens reviewer in a repeated panel gets the same brief and the same blocker rule.',
   S16: 'A finding that is both over-build and a broken behavior a contract row or Delta scenario pins is reported as a contract defect, not as over-build.',
   S17: 'A row that pins that something never happens asserts the allowlist of what may happen, not a denylist of what must not.',

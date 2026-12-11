@@ -949,6 +949,38 @@ function refuseOutside(projectRoot, paths, outcome = 'nothing was merged') {
   }
 }
 
+// Late-archive guards (issue #19): what a change's journal says about its review and contract,
+// read before anything is written. Warnings only — a late archive still ships, but says so.
+const eventName = (e) => String(e.event ?? '').trim().toLowerCase();
+const timeOf = (e) => (typeof e.ts === 'string' ? Date.parse(e.ts) : NaN);
+
+// `files` is a positive integer written in plain digits; a JSON number reads as its decimal
+// string, and anything else — empty, signed, padded with zeros, another type — is no count.
+function filesCount(value) {
+  const text = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : null;
+  return text !== null && /^[1-9][0-9]*$/.test(text);
+}
+
+function reviewWarning(events, id) {
+  const last = events.filter((e) => eventName(e) === 'review' && !('skipped' in e)).at(-1);
+  if (!last) return null;
+  if (!('files' in last)) return `${id}: the last review note does not say what the panel saw (no files=)`;
+  return filesCount(last.files) ? null : `${id}: no review panel saw the change's code (review files= is not a count above 0)`;
+}
+
+// A contract counts only with a parseable `ts` strictly before every build; a build with no
+// parseable `ts` counts as the earliest, so a missing time never silences the warning.
+function contractWarning(events, id, tier) {
+  if (tier === 'vibe') return null;
+  const contracts = events.filter((e) => eventName(e) === 'contract');
+  if (!contracts.length) return `${id}: no contract was recorded before the build`;
+  const builds = events.filter((e) => eventName(e) === 'build')
+    .map((e) => (Number.isFinite(timeOf(e)) ? timeOf(e) : -Infinity));
+  const firstBuild = builds.length ? Math.min(...builds) : Infinity;
+  const early = contracts.some((e) => Number.isFinite(timeOf(e)) && timeOf(e) < firstBuild);
+  return early ? null : `${id}: the contract came after the build`;
+}
+
 export function cmdArchive(projectRoot, changeId, { strict = true } = {}) {
   const sdlcRoot = path.join(projectRoot, 'sdlc');
   requireSdlc(sdlcRoot);
@@ -982,6 +1014,13 @@ export function cmdArchive(projectRoot, changeId, { strict = true } = {}) {
   if (fs.existsSync(destDir)) {
     throw new Error(`archive target already exists: ${toPosix(path.relative(projectRoot, destDir))} — nothing was merged`);
   }
+
+  // Read here, before validation and the merge, so the warnings are out even if a refusal follows.
+  const { data: front } = parseFrontmatter(fs.readFileSync(path.join(changeDir, 'change.md'), 'utf8'));
+  const journalEvents = readChangeJournal(sdlcRoot, changeId);
+  const lateWarnings = [reviewWarning(journalEvents, changeId), contractWarning(journalEvents, changeId, front.tier)]
+    .filter(Boolean);
+  for (const w of lateWarnings) console.error(shownLines(`⚠ ${w}`));
 
   const issues = validateAll(sdlcRoot, { strict, changeId });
   const errors = issues.filter((i) => i.level === 'error');
@@ -1091,6 +1130,9 @@ export function cmdArchive(projectRoot, changeId, { strict = true } = {}) {
   for (const m of merged) console.log(`  spec merged: specs/${m.capability}/spec.md`);
   if (driftWarnings.length) {
     console.log(`  ⚠ ${driftWarnings.length} scenario warning(s) above — re-read the spec diff before pushing`);
+  }
+  if (lateWarnings.length) {
+    console.log(`  ⚠ ${lateWarnings.length} late-archive warning(s) above — name each in the digest`);
   }
   console.log(`  archived: changes/archive/${date}-${escapeEntry(changeId, Infinity)}/`);
   // Counted before the merge, rendered now. Nothing here may fail the ship: it has happened.

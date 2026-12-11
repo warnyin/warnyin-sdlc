@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **A late archive says when no panel saw the code, the contract came late, or a Delta went stale (#19)**:
+  review notes carry `files=<n>`, the number of paths the panel was handed, and a review of code already
+  committed takes the diff of the change's own commits. `archive` warns, before writing anything, when the
+  last review note has no `files` or `files` is not a count above 0, and when no `contract` event has a
+  `ts` earlier than every `build` (tier vibe exempt); stdout counts them as
+  `⚠ <n> late-archive warning(s) above — name each in the digest`. Warnings never refuse a ship.
+  `ship.md` gains step 1b (read each Delta against the living spec and code; record a dated
+  `Superseded at ship` line) and digest lines for a review that saw no code and for a late contract.
+
 - **A repeated review panel calls fewer reviewers, and `observe` shows tokens per stage (#16)**: a first
   panel on tier standard runs `sdlc-security` and `sdlc-quality`, adding `sdlc-architect` when the change has
   more than one `## Delta:` section or the diff changes more than 10 files, and `sdlc-ops` when the diff touches
