@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.32.0 (2026-12-11)
 
 - **A late archive says when no panel saw the code, the contract came late, or a Delta went stale (#19)**:
   review notes carry `files=<n>`, the number of paths the panel was handed, and a review of code already
