@@ -54,3 +54,17 @@ Delta gets one row per input class, the fallback class and the rounding rule inc
 #### Scenario: a mapping with a fallback
 - WHEN a Delta maps statuses to a figure with a fallback for unknown statuses
 - THEN contract.md tells the author to write a row for each status and one for the fallback
+
+### Requirement: A contract attack that raised a blocker is re-run once
+`payload/playbook/contract.md` step 4 SHALL state that when an attack round raised a blocker, the fixed contract
+gets one more attack round by `sdlc-quality` before build, two rounds max; that a round raising no blocker sends the
+contract on to step 5; and step 5's `contract` note SHALL carry `round=<n>`, the attack rounds run before build, and
+`blockers=<n>`, the blockers they raised in total.
+
+#### Scenario: the first attack raises blockers
+- WHEN `sdlc-quality` raises a blocker and the contract is fixed
+- THEN a second attack round runs before build, and the note says `round=2 blockers=<n>`
+
+#### Scenario: the first attack is clean
+- WHEN `sdlc-quality` raises no blocker
+- THEN no second round runs, and the note says `round=1 blockers=0`
