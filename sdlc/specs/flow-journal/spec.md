@@ -79,3 +79,30 @@ flagged when it has fewer non-empty `closed=human:` lines in change.md than `clo
 #### Scenario: a human closes a blocker without writing why
 - WHEN the journal has `review … closed=human` and change.md has no `closed=human:` reason
 - THEN observe flags the change
+
+### Requirement: The digest says when no panel saw the code
+`payload/playbook/ship.md` SHALL state that a review note with `files=0` or without `files`, `closed=human` included,
+is not review evidence, and that the digest SHALL say no panel saw the change's code.
+
+#### Scenario: an empty-diff human closure
+- WHEN archive warns that the review saw no code
+- THEN the digest says no panel reviewed the change's code, instead of naming it reviewed
+
+### Requirement: A stale Delta is corrected before archive
+`payload/playbook/ship.md` SHALL state that before archive each Delta is read against the living spec it merges into
+and the current code, that a part a later change replaced or the owner removed is corrected in change.md with a line
+`Superseded at ship (<YYYY-MM-DD>): <requirement> — <what changed and why>` under `## Assumptions`, and that the digest
+names each such line.
+
+#### Scenario: a behaviour replaced since release
+- WHEN a Delta requirement describes behaviour a later shipped change replaced
+- THEN the Delta is corrected, a dated `Superseded at ship` line records it, and the digest names it
+
+### Requirement: A late contract is named, never hidden
+`payload/playbook/ship.md` SHALL state that a change archive warns about for its contract is archived only with a digest
+line naming the gap, and that a contract/tests.md written at ship starts with a line saying it was written at ship,
+after the build.
+
+#### Scenario: tests.md written at ship
+- WHEN a change reaches ship without a contract and one is written then
+- THEN tests.md's first line says it was written at ship after the build, and the digest names the gap

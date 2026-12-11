@@ -58,3 +58,39 @@ the capability's name, in `validate` and `archive`, and still refuse it.
 #### Scenario: an unedited template
 - WHEN a change still has `## Delta: <capability>`
 - THEN validate says it is the template placeholder and names what to put there
+
+### Requirement: archive warns when the review saw no code
+`archive` SHALL, before writing anything, read the change's journal (legacy and live streams, merged by time, event
+names trimmed and case-folded) and warn when its last `review` event with no `skipped` key has no `files` field
+(saying the note does not say what the panel saw) or a `files` value that, as a trimmed string, is not `^[1-9][0-9]*$`
+(saying no review panel saw its code); a JSON number is read as its decimal string, any other type warns. The warning
+names the change, SHALL NOT refuse the ship, and is counted in `⚠ <n> late-archive warning(s) above — name each in the digest`.
+
+#### Scenario: an empty-diff closure
+- WHEN the last review note is `review blockers=0 mode=solo closed=human files=0`
+- THEN archive prints a warning that no panel saw the change's code, merges, and exits 0
+
+#### Scenario: a note from before the field
+- WHEN the last review note carries no `files` field
+- THEN archive warns that the note does not say what the panel saw, and still ships
+
+#### Scenario: a real review
+- WHEN the last review note carries `files=7`, even after an earlier `files=0` or a later `skipped=` note
+- THEN archive prints no review warning
+
+### Requirement: archive warns when no contract preceded the build
+`archive` SHALL, before writing anything, warn for a change whose tier is not `vibe` unless a `contract` event has a parseable `ts` strictly earlier than every `build`
+event's, a `build` without a parseable `ts` counting as earliest; a journal with no `contract` event warns, with or
+without a `build`. The warning names the change, is counted with the review warning, and SHALL NOT refuse the ship.
+
+#### Scenario: a contract written at ship
+- WHEN the journal holds `build` then `contract` and contract/tests.md exists
+- THEN archive warns that the contract came after the build, and ships
+
+#### Scenario: a journal with no contract event
+- WHEN the journal has no `contract` event at all
+- THEN archive warns that no contract was recorded before the build, and ships
+
+#### Scenario: contract first, or a vibe change
+- WHEN `contract` precedes the first `build`, or the change is tier `vibe`
+- THEN archive prints no contract warning
