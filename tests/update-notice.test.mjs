@@ -24,8 +24,8 @@ const ago = (ms) => new Date(Date.now() - ms).toISOString();
 // The spec promises the SESSION is never slowed, not that the background check finishes fast,
 // and a cold node start under a loaded CPU (Windows, a busy runner) took longer than 5 s. A long
 // deadline costs nothing when the check works: this returns the moment it is seen. A broken
-// checker never writes, so it still fails. Negative bounds — the relative hook-latency check and
-// the no-request windows — are product guarantees and are deliberately NOT routed through here.
+// checker never writes, so it still fails. Negative bounds — the no-request windows — are product
+// guarantees and are deliberately NOT routed through here.
 async function waitFor(fn, { timeout = 20000, interval = 50, message = 'condition' } = {}) {
   const deadline = Date.now() + timeout;
   for (;;) {
@@ -50,7 +50,6 @@ const answer = (body, status = 200) => (req, res) => {
   res.writeHead(status, { 'content-type': 'application/json' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
 };
-const hang = () => {};
 
 async function refusedBase() {
   const server = http.createServer();
@@ -75,7 +74,7 @@ function readCache(dir) {
 // stub. Past the checker's 3 s fetch timeout the checker gives up, and a positive row then waits
 // forever for a cache that was never written. Every CLI run in this file is therefore async —
 // and queued one at a time, as the synchronous runs were: two dozen concurrent inits load the
-// CPU enough to break row 7's hook-vs-control timing.
+// CPU for every other row.
 let cliQueue = Promise.resolve();
 function cli(cwd, args) {
   const run = cliQueue.then(() => spawnCli(cwd, args));
@@ -118,28 +117,15 @@ function sessionStart(dir, base, env = {}) {
       if (v === undefined) delete e[k];
       else e[k] = v;
     }
-    const started = Date.now();
     const child = spawn(process.execPath, [path.join(dir, 'sdlc/.hooks/inject-context.mjs')], { cwd: dir, env: e });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (d) => { stdout += d; });
     child.stderr.on('data', (d) => { stderr += d; });
     child.on('error', reject);
-    child.on('close', (status) => resolve({ status, stdout, stderr, ms: Date.now() - started }));
+    child.on('close', (status) => resolve({ status, stdout, stderr }));
     child.stdin.end(JSON.stringify({ hook_event_name: 'SessionStart' }));
   });
-}
-
-// Wall-clock bounds flake under load (node startup alone can exceed a second), so the hook is
-// timed against an opted-out run of the same project started at the same moment. Waiting on
-// the network would add the checker's 3 s timeout; this allows 1 s of scheduling noise.
-async function timedAgainstControl(dir, base) {
-  const [res, control] = await Promise.all([
-    sessionStart(dir, base),
-    sessionStart(dir, base, { NO_UPDATE_NOTIFIER: '1' }),
-  ]);
-  assert.ok(res.ms - control.ms < 1000, `hook took ${res.ms} ms vs ${control.ms} ms opted out`);
-  return res;
 }
 
 const fresh = (latest) => ({ checkedAt: ago(0), latest });
@@ -242,7 +228,7 @@ describe('update-notice', { concurrency: true }, () => {
   it('row 6: a stale check runs in the background, once, and the next session is told', async (t) => {
     const reg = await startRegistry(t, answer({ version: '0.10.0' }));
     const dir = await project(t);
-    const res = await timedAgainstControl(dir, reg.base);
+    const res = await sessionStart(dir, reg.base);
     assert.doesNotMatch(res.stdout, NOTICE);
     await waitFor(() => readCache(dir)?.latest === '0.10.0', { message: 'latest cached' });
     assert.deepEqual(reg.hits, [LATEST_PATH]);
@@ -250,13 +236,20 @@ describe('update-notice', { concurrency: true }, () => {
   });
 
   it('row 7: a registry that never answers does not delay or disturb the session', async (t) => {
-    const reg = await startRegistry(t, hang);
+    // Proved by order, not by a wall-clock bound (spawn latency under a loaded Windows suite once
+    // reached 3.8 s): the stub never answers, so the request's connection closes only when the
+    // checker gives up at its fetch timeout. A hook that waited on the request would exit after
+    // that close; this one must exit while the connection is still open, or not yet made.
+    const closed = [];
+    const reg = await startRegistry(t, (req) => { req.socket.once('close', () => closed.push(req.url)); });
     const dir = await project(t);
-    const res = await timedAgainstControl(dir, reg.base);
+    const res = await sessionStart(dir, reg.base);
+    assert.deepEqual(closed, [], 'the hook exited only after the registry request was given up');
     assert.equal(res.stderr, '');
     assert.doesNotMatch(res.stdout, NOTICE);
     await waitFor(() => reg.hits.length === 1, { message: 'request sent' });
-    await sleep(4000);
+    // The close the first check looks for does happen: the checker gives up and the socket closes.
+    await waitFor(() => closed.length === 1, { message: 'checker gave up the request' });
     const cache = readCache(dir);
     assert.ok(cache?.checkedAt, 'checkedAt not recorded');
     assert.equal(cache.latest, undefined);
