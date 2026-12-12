@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.1 (2026-12-12)
+
+- **No user-facing change.** The update-notice tests no longer time the SessionStart hook against an
+  opted-out run. That 1 s margin failed under a loaded Windows test run. Row 7 now proves by event order
+  that the hook never waits on the registry.
+
 ## 0.33.0 (2026-12-12)
 
 - **A contract attack that raised a blocker runs once more before build**: `contract.md` step 4 gives

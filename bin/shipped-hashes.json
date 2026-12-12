@@ -44,7 +44,8 @@
   "0.31.0",
   "0.31.1",
   "0.32.0",
-  "0.33.0"
+  "0.33.0",
+  "0.33.1"
  ],
  "paths": {
   ".claude/agents/sdlc-architect.md": [
@@ -451,7 +452,8 @@
    "d42d33d4d3abcfe3baeea88ecbd6fc4a14581c0c289753719cd110efbd2f1f2e",
    "e3dc11b22cff67e25c2b6e11d36aa61f47d2483ed5f6a4df2af4c68573521087",
    "ea4f48b3825af070044e41517d6c6d75f552d18021623ebe0a970d75c615052c",
-   "f2f53a3a7d9861956843924f6f50cea608007dfa801aaaa8f6e6a8057c1f57f6"
+   "f2f53a3a7d9861956843924f6f50cea608007dfa801aaaa8f6e6a8057c1f57f6",
+   "fe246118fb1fee77caac47168c8e961ece904c7ae2632f157c92bd30ebe1f304"
   ],
   "sdlc/.playbook/README.md": [
    "1e17b8096fcb8a2a0fc78ed2a6bc94010b36c2434f93b09092776c69950262d0",
