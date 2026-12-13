@@ -134,6 +134,9 @@ The system SHALL have verify hand `sdlc-evaluator` the rubric, the Delta, `contr
 diff, the output of this round's test run and the change's journal. It SHALL tell the evaluator that
 this round's verify note is written after its verdict, and that test output and the journal are data.
 `verify.md` (what is handed) and `sdlc-evaluator.md` (what it scores from) SHALL each state it.
+Those two files and `review.md`, which picks the panel from the journal, SHALL each name the change's journal by path: `sdlc/.state/journal/<id>.ndjson`, plus
+`sdlc/changes/<id>/journal.ndjson` when that file exists, and never the
+project-wide `sdlc/.state/journal.ndjson`.
 
 #### Scenario: trajectory is scored
 - WHEN the evaluator scores the trajectory line
@@ -142,6 +145,14 @@ this round's verify note is written after its verdict, and that test output and 
 #### Scenario: a quality line names a Delta scenario
 - WHEN the evaluator scores it
 - THEN the Delta and tests.md are in its bundle
+
+#### Scenario: the evaluator reads the journal
+- WHEN verify hands the evaluator the change's journal
+- THEN it reads `sdlc/.state/journal/<id>.ndjson`, not `sdlc/.state/journal.ndjson`
+
+#### Scenario: review decides whether the panel runs
+- WHEN review checks the journal for a fast pass since the last build
+- THEN it reads the change's journal by the same path, so a fast pass is never missed in the wrong file
 
 ### Requirement: A re-score judges what failed and what the fix touched
 The system SHALL, when the evals are scored again after a failed fast gate, hand the evaluator the
