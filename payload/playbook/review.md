@@ -2,7 +2,10 @@
 
 Run when: tier deep, OR the diff touches auth/payments/data handling, OR >10
 files changed, OR the change has a non-empty `lenses`. This is the one list of review
-signals; verify, next and ship point here. Once the change's journal shows a fast pass (a
+signals; verify, next and ship point here. The change's journal is `sdlc/.state/journal/<id>.ndjson`, plus `sdlc/changes/<id>/journal.ndjson`
+when that file exists; `sdlc/.state/journal.ndjson` holds only events with no active change and is
+never read as the change's journal.
+Once the change's journal shows a fast pass (a
 passing `gate=fast` note, or a passing verify note with no `gate`) since the last `build` note,
 or its status is `status: verified`, the panel runs and you never skip: verify or ship found a
 signal, and a skip would send the change back and forth. That is decided from the journal, not

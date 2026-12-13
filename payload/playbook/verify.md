@@ -2,6 +2,9 @@
 
 Two gates, both against the CONTRACT, not vibes: a fast gate every fix round, and the full
 suite once, after review. Review signals are the Run-when list in `review.md`, and only that.
+The change's journal is `sdlc/.state/journal/<id>.ndjson`, plus `sdlc/changes/<id>/journal.ndjson`
+when that file exists; `sdlc/.state/journal.ndjson` holds only events with no active change and is
+never read as the change's journal.
 
 Pick the gate from the change's journal, in this order:
 - No passing `gate=fast` note since the last `build` note → fast gate. A passing verify note

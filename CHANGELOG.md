@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Verify, review and the evaluator name the change's journal by path (#23)**: `verify.md`, `review.md` and
+  `sdlc-evaluator.md` now say the change's journal is `sdlc/.state/journal/<id>.ndjson` (plus
+  `sdlc/changes/<id>/journal.ndjson` when that file exists), never the project-wide `sdlc/.state/journal.ndjson`.
+  An evaluator that read the project-wide file scored the trajectory line down and failed a verify round.
+
 ## 0.33.1 (2026-12-12)
 
 - **No user-facing change.** The update-notice tests no longer time the SessionStart hook against an

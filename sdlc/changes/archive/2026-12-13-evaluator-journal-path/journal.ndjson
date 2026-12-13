@@ -1,0 +1,9 @@
+{"ts":"2026-12-13T05:19:17.056Z","event":"session","session":"c53d58a5-e3ae-405f-be53-b64d593a2c18","totals":{"input":1556,"output":656653,"cacheRead":97651745,"cacheWrite":4856408},"models":{"claude-opus-5-5":{"input":1188,"output":317384,"cacheRead":84929579,"cacheWrite":2725241},"claude-sonnet-5-5":{"input":36,"output":12998,"cacheRead":2309663,"cacheWrite":163858},"claude-haiku-5-5":{"input":332,"output":326271,"cacheRead":10412503,"cacheWrite":1967309}},"costUsd":null}
+{"ts":"2026-12-13T05:21:47.537Z","event":"session","session":"c53d58a5-e3ae-405f-be53-b64d593a2c18","totals":{"input":1638,"output":755302,"cacheRead":101791157,"cacheWrite":5333357},"models":{"claude-opus-5-5":{"input":1224,"output":333100,"cacheRead":88318804,"cacheWrite":2753982},"claude-sonnet-5-5":{"input":36,"output":12998,"cacheRead":2309663,"cacheWrite":163858},"claude-haiku-5-5":{"input":378,"output":409204,"cacheRead":11162690,"cacheWrite":2415517}},"costUsd":null}
+{"ts":"2026-12-13T05:23:06.321Z","event":"contract","tests":"8","round":"2","blockers":"2","session":"c53d58a5-e3ae-405f-be53-b64d593a2c18"}
+{"ts":"2026-12-13T05:23:44.528Z","event":"build","tasks":"4","session":"c53d58a5-e3ae-405f-be53-b64d593a2c18"}
+{"ts":"2026-12-13T05:26:36.640Z","event":"verify","result":"pass","round":"1","gate":"fast","scope":"full","mode":"solo","session":"c53d58a5-e3ae-405f-be53-b64d593a2c18"}
+{"ts":"2026-12-13T05:26:44.735Z","event":"review","blockers":"0","skipped":"no-signal","session":"c53d58a5-e3ae-405f-be53-b64d593a2c18"}
+{"ts":"2026-12-13T05:26:44.978Z","event":"verify","result":"pass","round":"1","gate":"final","mode":"solo","reused":"yes","session":"c53d58a5-e3ae-405f-be53-b64d593a2c18"}
+{"ts":"2026-12-13T05:26:48.241Z","event":"gate","gate":"ship","action":"open","expires":"2026-12-13T05:56:48.239Z"}
+{"ts":"2026-12-13T05:26:48.372Z","event":"ship","change":"evaluator-journal-path","specs":["verify-gates"]}
