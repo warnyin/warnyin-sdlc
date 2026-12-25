@@ -40,4 +40,4 @@ The human approves the rules the agent then works under.
 5. Show the user constitution + harness verbatim; iterate until approved.
 6. Close the gate: `node sdlc/.hooks/gate.mjs close`.
 
-Output: approved constitution + harness. Next: `/sdlc:pr <task>`.
+Output: approved constitution + harness. Next: `/sdlc:new <task>`.

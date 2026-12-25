@@ -25,4 +25,4 @@
   author a constrained substitute (see `feedback-channel`).
 
 ## Workflow
-- Every change goes through `/sdlc:pr`; risk areas are listed in `sdlc/harness.md`.
+- Every change goes through `/sdlc:new`; risk areas are listed in `sdlc/harness.md`.

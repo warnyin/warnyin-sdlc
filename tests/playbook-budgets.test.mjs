@@ -11,9 +11,9 @@ const pb = (f) => fs.readFileSync(path.join(PKG_ROOT, 'payload', 'playbook', f),
 
 test('row 1: CAPS states every playbook budget and each file is within it', () => {
   assert.ok(Object.isFrozen(CAPS.playbook), 'CAPS.playbook must be frozen');
-  assert.deepEqual(Object.keys(CAPS.playbook).sort(), ['pr', 'rulesCard']);
+  assert.deepEqual(Object.keys(CAPS.playbook).sort(), ['new', 'rulesCard']);
   for (const v of [...Object.values(CAPS.playbook), CAPS.commandStub]) assert.ok(Number.isInteger(v) && v > 0);
-  const files = { pr: 'pr.md', rulesCard: 'rules-card.md' };
+  const files = { new: 'new.md', rulesCard: 'rules-card.md' };
   for (const [key, file] of Object.entries(files)) {
     const lines = countEffectiveLines(pb(file));
     assert.ok(lines <= CAPS.playbook[key], `${file} is ${lines} effective lines, budget is CAPS.playbook.${key}`);

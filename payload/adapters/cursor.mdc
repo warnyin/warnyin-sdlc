@@ -2,6 +2,6 @@
 description: Warnyin SDLC workflow rules (one task, one reviewed PR)
 alwaysApply: true
 ---
-Playbooks: `sdlc/.playbook/` (start at README.md) — follow `pr.md` for every task.
+Playbooks: `sdlc/.playbook/` (start at README.md) — follow `new.md` for every task.
 
 {{RULES_CARD}}

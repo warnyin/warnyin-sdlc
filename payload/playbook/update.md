@@ -15,7 +15,7 @@ session, so it can only leave the line, not raise the question.
    Skip this whole step on an unattended run and continue as if no notice existed.
 
 2. **Check for work in progress.** An update replaces `sdlc/.playbook/*`. When this branch has an
-   open `/sdlc:pr` task or uncommitted changes under `sdlc/` or `.claude/`, say so as part of the
+   open `/sdlc:new` task or uncommitted changes under `sdlc/` or `.claude/`, say so as part of the
    choice and recommend deferring. Never block the choice on it.
 
 3. **Offer the choice** — but first check the base branch.

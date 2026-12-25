@@ -9,8 +9,8 @@ contract; if an artifact loses its reason, delete it.
 | `context/steering/*.md` | 40 ea, always-budget 60 | Kiro inclusion modes = the static/dynamic boundary made literal | loaded by glob pointer/manual/agent only |
 | `harness.md` | 60 | Day-1: "Requirements = configure the harness"; routing is the cost lever | registry + tables; enforcement is hooks, doctrine is playbook |
 | `specs/<cap>/spec.md` | soft 150 | living truth: what the system does, for the next task to read | behavior only; no narrative, no design; edited in the PR that changes the behavior |
-| `playbook/pr.md` | 65 | the one flow every task takes | the PR itself is the record: no change folder, contract file, journal or digest restates it |
-| `agents/sdlc-reviewer.md` | — | the author cannot see its own mistakes; a fresh, read-only agent can | what to look for only; the rounds and the answering live in `pr.md` |
+| `playbook/new.md` | 65 | the one flow every task takes | the PR itself is the record: no change folder, contract file, journal or digest restates it |
+| `agents/sdlc-reviewer.md` | — | the author cannot see its own mistakes; a fresh, read-only agent can | what to look for only; the rounds and the answering live in `new.md` |
 | update notice line + `.state/update-check.json` | 1 line, only when outdated | a project kept whatever payload it was installed with and nothing said a newer one existed (this repo's own mirrors sat four releases behind) | outside the always-budget so it never displaces constitution: one line that opens a choice for the agent to offer. The changelog preview IS read into context on that path, so it is bounded to the newest few entries with the rest counted and left in `CHANGELOG.md`; a plain `X.Y.Z` pair and a command, no registry prose; cache is machine-only in gitignored `.state/`; one request per 24 h; off via `updateCheck: false`, `CI`, `NO_UPDATE_NOTIFIER` |
 
 ## Key decisions
@@ -38,7 +38,7 @@ contract; if an artifact loses its reason, delete it.
   Claude stubs — because a shortcut blocks nothing and guarantees nothing; it points at the same
   playbook the rules card already names. Hooks stay Claude-only, so the ceiling is unchanged.
   Such skills are `disableModelInvocation: true`: a command runs because a person asked, since
-  `pr` pushes a branch and opens a pull request. Prune's allowlist covers our `sdlc-` prefix only — that
+  `new` pushes a branch and opens a pull request. Prune's allowlist covers our `sdlc-` prefix only — that
   directory is one users fill themselves.
 - **caps.mjs is canonical**: templates quote caps in comments; `caps-sync.test.mjs`
   fails the build on drift. Payload authoring budgets (`CAPS.playbook`, `CAPS.commandStub`) have

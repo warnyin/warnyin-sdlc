@@ -26,14 +26,14 @@ Then in your coding agent:
 
 ```
 /sdlc:init                      # once: a short interview writes your constitution and harness
-/sdlc:pr Add rate limiting      # every task, from request to a reviewed PR
-/sdlc:pr <issue link>           # the same, from a ticket
-/sdlc:pr <PR link>              # carry on with an open PR: answer its comments, fix, review again
+/sdlc:new Add rate limiting      # every task, from request to a reviewed PR
+/sdlc:new <issue link>           # the same, from a ticket
+/sdlc:new <PR link>              # carry on with an open PR: answer its comments, fix, review again
 ```
 
 ## How it works
 
-`/sdlc:pr` takes the same five steps whatever the size of the task:
+`/sdlc:new` takes the same five steps whatever the size of the task:
 
 1. **Plan**: the task, the plan, the assumptions, the open questions and the risks. It waits for your go.
 2. **Branch**: a new worktree from the default branch, so your uncommitted work is never touched.
@@ -60,7 +60,7 @@ sdlc/
 ### Optional: use it with ponytail
 
 [ponytail](https://github.com/DietrichGebert/ponytail) is a separate plugin that pushes the agent
-toward the smallest change that works. You do not need it: `/sdlc:pr` already asks for the least
+toward the smallest change that works. You do not need it: `/sdlc:new` already asks for the least
 code that works. `/sdlc:init` asks whether to enable it and sets it up only on a yes. To enable it
 later in a Claude Code project, merge this into `.claude/settings.json` (`update` keeps it):
 
@@ -76,7 +76,7 @@ later in a Claude Code project, merge this into `.claude/settings.json` (`update
 
 If the plugin is not active in a new session, run `/plugin marketplace add DietrichGebert/ponytail`,
 then `/plugin install ponytail@ponytail`. The matcher keeps ponytail's rules out of the
-`sdlc-reviewer` agent. When ponytail is installed, `/sdlc:pr` reviews with its `ponytail-review` skill
+`sdlc-reviewer` agent. When ponytail is installed, `/sdlc:new` reviews with its `ponytail-review` skill
 instead. Your main session still gets its rules, so add this rule to `sdlc/context/constitution.md`:
 `Minimal-code guidance SHALL NOT drop a test or a guard.`
 
@@ -95,7 +95,7 @@ warnyin-sdlc version | --version    print the installed framework version
 
 | Command | What it does |
 |---|---|
-| `/sdlc:pr` | one task, from request to a reviewed PR |
+| `/sdlc:new` | one task, from request to a reviewed PR |
 | `/sdlc:init` | interview, then write the constitution and harness (once per project) |
 | `/sdlc:steer` | change the rules the agent always or sometimes loads |
 | `/sdlc:update` | see and apply a newer version |

@@ -85,7 +85,7 @@ answer with one token.
 - THEN the choice is not presented and nothing is updated: an unattended run is not consent
 
 #### Scenario: a change is mid-flight
-- WHEN the branch has an open `/sdlc:pr` task or uncommitted changes under `sdlc/` or `.claude/`
+- WHEN the branch has an open `/sdlc:new` task or uncommitted changes under `sdlc/` or `.claude/`
 - THEN the choice says so and recommends deferring, without blocking the choice
 
 ### Requirement: The update is applied only on an explicit pick, and reports what it did

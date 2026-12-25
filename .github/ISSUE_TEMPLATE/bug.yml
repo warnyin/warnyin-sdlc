@@ -31,7 +31,7 @@ body:
       label: Steps
       placeholder: |
         1. npx @warnyin/sdlc init --tool claude
-        2. /sdlc:pr add rate limiting
+        2. /sdlc:new add rate limiting
     validations:
       required: true
   - type: input

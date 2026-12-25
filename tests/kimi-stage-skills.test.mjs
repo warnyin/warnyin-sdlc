@@ -76,10 +76,10 @@ test('row 3: every rendered stage points at a playbook that exists', () => {
 
 // row 4 — the narrow allowlist: a user's own skill is outside the delete surface BY SCOPE
 test('row 4: only our own sdlc-* skill files are prunable', () => {
-  assert.equal(isPrunablePath('.kimi-code/skills/sdlc-pr/SKILL.md'), true, 'ours');
+  assert.equal(isPrunablePath('.kimi-code/skills/sdlc-new/SKILL.md'), true, 'ours');
   assert.equal(isPrunablePath('.kimi-code/skills/my-own/SKILL.md'), false,
     "a user's own skill must never be a prune candidate at all");
-  assert.equal(isPrunablePath('.kimi-code/skills/sdlc-pr/notes.md'), false,
+  assert.equal(isPrunablePath('.kimi-code/skills/sdlc-new/notes.md'), false,
     'only the SKILL.md we write, not anything else a user drops beside it');
 });
 
@@ -92,7 +92,7 @@ test('row 5: deselecting kimi reclaims our skills and leaves the user\'s alone',
   fs.mkdirSync(path.dirname(mine), { recursive: true });
   fs.writeFileSync(mine, '---\nname: my-own\ndescription: mine\n---\nmine\n');
 
-  const ours = path.join(dir, '.kimi-code/skills/sdlc-pr/SKILL.md');
+  const ours = path.join(dir, '.kimi-code/skills/sdlc-new/SKILL.md');
   assert.ok(fs.existsSync(ours), 'precondition: our skill installed');
 
   assert.equal(runCli(dir, ['update', '--tool', 'claude']).status, 0);
@@ -110,16 +110,16 @@ test('row 5: deselecting kimi reclaims our skills and leaves the user\'s alone',
 // row 6 — a file the user wrote at our path is not taken over
 test('row 6: a hand-written file at our skill path is preserved and unclaimed', (t) => {
   const dir = makeTempProject(t);
-  const mine = path.join(dir, '.kimi-code/skills/sdlc-pr/SKILL.md');
+  const mine = path.join(dir, '.kimi-code/skills/sdlc-new/SKILL.md');
   fs.mkdirSync(path.dirname(mine), { recursive: true });
-  const content = '---\nname: sdlc-pr\ndescription: my own version\n---\nmine, predating sdlc\n';
+  const content = '---\nname: sdlc-new\ndescription: my own version\n---\nmine, predating sdlc\n';
   fs.writeFileSync(mine, content);
 
   assert.equal(runCli(dir, ['init', '--tool', 'kimi']).status, 0);
 
   assert.equal(fs.readFileSync(mine, 'utf8'), content, 'left byte-identical');
   const manifest = parseManifest(fs.readFileSync(path.join(dir, 'sdlc/.state/manifest'), 'utf8'));
-  assert.ok(!manifest.has('.kimi-code/skills/sdlc-pr/SKILL.md'), 'never claimed');
+  assert.ok(!manifest.has('.kimi-code/skills/sdlc-new/SKILL.md'), 'never claimed');
 });
 
 // row 7 — ownership is recorded
@@ -147,7 +147,7 @@ test('row 9: a stale skill is refreshed by update, not called user-modified', (t
   const dir = makeTempProject(t);
   assert.equal(runCli(dir, ['init', '--tool', 'kimi']).status, 0);
 
-  const rel = '.kimi-code/skills/sdlc-pr/SKILL.md';
+  const rel = '.kimi-code/skills/sdlc-new/SKILL.md';
   const file = path.join(dir, rel);
   const current = fs.readFileSync(file, 'utf8');
   const stale = current + '\nSTALE RENDERING\n';

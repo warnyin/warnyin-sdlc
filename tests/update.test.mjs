@@ -12,13 +12,13 @@ test('update: refreshes payload files we own, keeps user-modified ones', (t) => 
   const dir = makeTempProject(t);
   runCli(dir, ['init', '--tool', 'claude']);
 
-  const ours = path.join(dir, 'sdlc/.playbook/pr.md');
+  const ours = path.join(dir, 'sdlc/.playbook/new.md');
   const original = fs.readFileSync(ours, 'utf8');
   fs.writeFileSync(ours, original + '\nSTALE PAYLOAD DRIFT\n'); // simulate old-version payload
   // put the old hash into the manifest so it counts as "ours, unmodified"
   const manifestPath = path.join(dir, 'sdlc/.state/manifest');
   const manifest = parseManifest(fs.readFileSync(manifestPath, 'utf8'));
-  manifest.set('sdlc/.playbook/pr.md', sha(original + '\nSTALE PAYLOAD DRIFT\n'));
+  manifest.set('sdlc/.playbook/new.md', sha(original + '\nSTALE PAYLOAD DRIFT\n'));
   fs.writeFileSync(manifestPath, [...manifest.entries()].map(([p, h]) => `${h}  ${p}`).join('\n') + '\n');
 
   const userFile = path.join(dir, 'sdlc/.playbook/steer.md');
@@ -127,7 +127,7 @@ test('init before update: a keep must not cost the file its ownership record', (
   const dir = makeTempProject(t);
   runCli(dir, ['init', '--tool', 'claude']);
 
-  const rel = 'sdlc/.playbook/pr.md';
+  const rel = 'sdlc/.playbook/new.md';
   const abs = path.join(dir, rel);
   const stale = fs.readFileSync(abs, 'utf8') + '\nSTALE PAYLOAD DRIFT\n';
   fs.writeFileSync(abs, stale);

@@ -10,7 +10,7 @@ import { parseManifest } from '../lib/manifest.mjs';
 
 // Contract: sdlc/changes/update-reclaim/contract/tests.md (rows 1-17, 13b and 21; rows 18-20 live in security-regressions).
 const P = 'sdlc/.hooks/guard-writes.mjs';
-const Q = 'sdlc/.playbook/pr.md';
+const Q = 'sdlc/.playbook/new.md';
 const X = 'console.log("journal from an older release");\n';
 const Y = 'console.log("journal edited by the user");\n';
 const RECLAIM_PREFIX = 'reclaimed (unmodified, shipped by an older version)';

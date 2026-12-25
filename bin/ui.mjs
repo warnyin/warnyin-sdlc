@@ -64,11 +64,11 @@ export function startHints(tools) {
   const hints = [];
   if (tools.includes('claude')) {
     hints.push('Run /sdlc:init in Claude Code — it writes your constitution and harness');
-    hints.push('Then give it a task: /sdlc:pr "what you want"');
+    hints.push('Then give it a task: /sdlc:new "what you want"');
   }
   const rest = tools.filter((t) => t !== 'claude');
   for (const tool of rest) {
-    hints.push(`Open ${toolName(tool)} and ask it to follow sdlc/.playbook/init.md, then sdlc/.playbook/pr.md`);
+    hints.push(`Open ${toolName(tool)} and ask it to follow sdlc/.playbook/init.md, then sdlc/.playbook/new.md`);
   }
   if (!hints.length) {
     hints.push('Read sdlc/.playbook/README.md — the flow is tool-independent');

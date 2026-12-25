@@ -1,7 +1,7 @@
 # sdlc rules card
 <!-- ≤25 lines · embedded in the rules file of every tool except Claude Code. -->
 
-- Every task follows `sdlc/.playbook/pr.md`: plan → branch → build, tests and PR → review → report.
+- Every task follows `sdlc/.playbook/new.md`: plan → branch → build, tests and PR → review → report.
 - State the plan, assumptions and risks, then wait for the human's go before writing code. Push,
   open a PR and comment only inside a plan the human approved. Never merge.
 - Read `sdlc/context/constitution.md` before you start; its rules are hard.
