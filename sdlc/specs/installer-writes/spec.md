@@ -103,7 +103,7 @@ keep its recorded ownership, and finish the run; a manifest it may not write is 
 
 ### Requirement: update removes what an older release shipped
 The system SHALL, in `update`, delete a file inside the prunable paths that this version does not ship
-and whose content equals what some release installed there, whether or not the manifest records it, and
+and whose content equals what some release installed there, whether or not the manifest records it or records another hash, and
 SHALL count toward the blast cap only the files no release accounts for. A file with any other content
 SHALL be kept and reported `prune kept (modified): <path>`. `sdlc/specs/`, `sdlc/changes/`,
 `sdlc/evals/`, the constitution, the harness and steering files SHALL never be deleted.
@@ -114,7 +114,8 @@ SHALL be kept and reported `prune kept (modified): <path>`. `sdlc/specs/`, `sdlc
 
 ### Requirement: Hook entries of older versions leave the settings
 The system SHALL remove every entry whose command contains `sdlc/.hooks/` from every event of
-`.claude/settings.json` before adding the current ones, and SHALL keep every other entry.
+`.claude/settings.json` before adding the current ones, SHALL keep every other command, one that shares
+a matcher group with ours included, and SHALL add none when Claude Code is not a selected tool.
 
 #### Scenario: a Stop hook this version does not use
 - WHEN `Stop` holds our old entry and one of the user's
@@ -123,7 +124,8 @@ The system SHALL remove every entry whose command contains `sdlc/.hooks/` from e
 ### Requirement: Our block in a shared file is replaced only when unedited
 The system SHALL, in `update`, replace the text from `<!-- sdlc:start -->` to `<!-- sdlc:end -->` in
 `AGENTS.md`, `GEMINI.md`, `.clinerules` and `.github/copilot-instructions.md` when it equals what some
-release wrote there, keep every byte outside it, and otherwise leave the file and warn.
+release wrote there, also for a tool no longer selected, keep every byte outside it, and otherwise
+leave the file and warn. A file whose bytes are not UTF-8 SHALL be left as it is, with a warning.
 
 #### Scenario: an edited block
 - WHEN the block holds a line the user added

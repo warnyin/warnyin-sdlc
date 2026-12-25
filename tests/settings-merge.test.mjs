@@ -76,3 +76,13 @@ test('mergeHookSettings: strips our entries from events this version no longer u
   assert.deepEqual(merged.hooks.Notification, []);
   assert.equal(merged.hooks.Odd, 'kept');
 });
+
+test('mergeHookSettings: a user hook inside our matcher group survives, once, on every run', () => {
+  const settings = mergeHookSettings({});
+  settings.hooks.PreToolUse[0].hooks.push({ type: 'command', command: 'my-own-guard.sh' });
+  const again = mergeHookSettings(mergeHookSettings(settings));
+  const commands = again.hooks.PreToolUse.flatMap((e) => e.hooks.map((h) => h.command));
+  assert.equal(commands.filter((c) => c === 'my-own-guard.sh').length, 1);
+  assert.equal(commands.filter((c) => c.includes('sdlc/.hooks/')).length, 1);
+  assert.equal(again.hooks.PreToolUse.find((e) => e.hooks[0].command === 'my-own-guard.sh').matcher, 'Edit|Write|MultiEdit|NotebookEdit');
+});

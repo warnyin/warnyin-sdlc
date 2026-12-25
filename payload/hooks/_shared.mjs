@@ -112,5 +112,7 @@ export function writePhase(sdlcRoot, phase, ttlMinutes = 30) {
 }
 
 export function clearPhase(sdlcRoot) {
-  fs.rmSync(path.join(sdlcRoot, '.state', 'phase.json'), { force: true });
+  const file = path.join(sdlcRoot, '.state', 'phase.json');
+  if (!pathIsContained(sdlcRoot, file)) throw new Error('sdlc/.state has a symlink in its path');
+  fs.rmSync(file, { force: true });
 }

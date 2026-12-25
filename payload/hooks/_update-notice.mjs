@@ -18,8 +18,7 @@ export function readJsonFile(p) {
 }
 
 // `.state/` is gitignored, not unwritable: a repo can ship a link there. Write only into a
-// `.state/` that already exists and really is `<sdlcRoot>/.state` (same rule as the change
-// pointers in lib/active.mjs); never create it, so a deleted project is not resurrected.
+// `.state/` that already exists and really is `<sdlcRoot>/.state`; never create it, so a deleted project is not resurrected.
 function isRealStateDir(sdlcRoot) {
   try {
     const stateDir = path.join(sdlcRoot, '.state');

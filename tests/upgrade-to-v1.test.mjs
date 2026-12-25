@@ -84,3 +84,57 @@ test('upgrade: our unedited block is replaced in place, an edited one is kept an
   assert.equal(update().status, 0);
   assert.equal(read('AGENTS.md'), agents, 'a second update changes nothing');
 });
+
+test('upgrade: a file this version ships is never pruned, even when it could not be refreshed', (t) => {
+  if (process.getuid?.() === 0) return t.skip('root may write a read-only file');
+  const { dir, write, read, update } = oldProject(t);
+  const rel = 'sdlc/.playbook/steer.md';
+  const ledger = path.join(makeTempProject(t), 'l.json');
+  fs.writeFileSync(ledger, JSON.stringify({ versions: ['0.33.1'], paths: { [rel]: [sha(OLD)] } }));
+  write(rel, OLD);
+  fs.rmSync(path.join(dir, 'sdlc/.state'), { recursive: true });
+  fs.chmodSync(path.join(dir, rel), 0o444);
+  t.after(() => { if (fs.existsSync(path.join(dir, rel))) fs.chmodSync(path.join(dir, rel), 0o644); });
+  const res = runCli(dir, ['update'], { env: { WARNYIN_SDLC_SHIPPED_HASHES: ledger, NO_UPDATE_NOTIFIER: '1' } });
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(read(rel), OLD);
+  assert.ok(!res.stderr.includes(`prune kept (modified): ${rel}`), res.stderr);
+});
+
+test('upgrade: a manifest older than the files does not keep an unedited file', (t) => {
+  const { dir, stale, update } = oldProject(t);
+  const manifest = path.join(dir, 'sdlc/.state/manifest');
+  fs.writeFileSync(manifest, fs.readFileSync(manifest, 'utf8').replaceAll(sha(OLD), sha('an even older release\n')));
+  // More unproven records than the cap would stop the run, so keep a handful.
+  const few = stale.slice(0, 5);
+  fs.writeFileSync(manifest, fs.readFileSync(manifest, 'utf8').split('\n').filter((l) => !l.includes('/old-')).join('\n'));
+  assert.equal(update().status, 0);
+  assert.deepEqual(few.filter((p) => fs.existsSync(path.join(dir, p))), []);
+});
+
+test('upgrade: a shared file that is not UTF-8 is kept byte for byte and named', (t) => {
+  const { dir, update } = oldProject(t);
+  const bytes = Buffer.concat([Buffer.from('caf\u00e9\n', 'latin1'), Buffer.from(OLD_BLOCK)]);
+  fs.writeFileSync(path.join(dir, 'AGENTS.md'), bytes);
+  fs.writeFileSync(path.join(dir, '.gitignore'), Buffer.from('caf\u00e9\n', 'latin1'));
+  const res = update();
+  assert.equal(res.status, 0, res.stderr);
+  assert.ok(fs.readFileSync(path.join(dir, 'AGENTS.md')).equals(bytes));
+  assert.ok(fs.readFileSync(path.join(dir, '.gitignore')).equals(Buffer.from('caf\u00e9\n', 'latin1')));
+  assert.match(res.stderr, /kept \(not UTF-8, not written\): AGENTS\.md/);
+  assert.match(res.stderr, /kept \(not UTF-8, not written\): \.gitignore/);
+});
+
+test('update without claude takes our hooks out of its settings and refreshes a deselected tool\'s block', (t) => {
+  const { dir, write, read } = oldProject(t);
+  const settings = JSON.parse(read('.claude/settings.json'));
+  settings.hooks.Stop = [{ hooks: [{ type: 'command', command: 'mine.sh' }, { type: 'command', command: 'node sdlc/.hooks/session-summary.mjs' }] }];
+  write('.claude/settings.json', JSON.stringify(settings));
+  write('GEMINI.md', OLD_BLOCK);
+  const ledger = path.join(makeTempProject(t), 'l.json');
+  fs.writeFileSync(ledger, JSON.stringify({ versions: ['0.33.1'], paths: { 'GEMINI.md': [sha(OLD_BLOCK)] } }));
+  const res = runCli(dir, ['update', '--tool', 'cursor'], { env: { WARNYIN_SDLC_SHIPPED_HASHES: ledger, NO_UPDATE_NOTIFIER: '1' } });
+  assert.equal(res.status, 0, res.stderr);
+  assert.deepEqual(JSON.parse(read('.claude/settings.json')).hooks, { Stop: [{ hooks: [{ type: 'command', command: 'mine.sh' }] }] });
+  assert.ok(!read('GEMINI.md').includes('/sdlc:new'));
+});

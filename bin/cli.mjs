@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseFrontmatter } from '../lib/frontmatter.mjs';
 import { parseConfig } from '../lib/config.mjs';
-import { mergeHookSettings } from '../lib/settings-merge.mjs';
+import { mergeHookSettings, removeHookSettings } from '../lib/settings-merge.mjs';
 import { parseManifest, renderManifest, computeStale, containedIn, hasSymlinkSegment, PRUNE_BLAST_CAP } from '../lib/manifest.mjs';
 import { validateContext, formatIssues } from '../lib/validate.mjs';
 import { writeFileContained, pathIsContained } from '../lib/safe-path.mjs';
@@ -94,6 +94,15 @@ function writeInProject(projectRoot, dest, content) {
   }
 }
 
+// A user's own file that we rewrite in part. Null when its bytes are not UTF-8: decoding and writing
+// it back would change text that is not ours.
+const NOT_UTF8 = 'not UTF-8';
+function readUserText(file) {
+  const raw = fs.readFileSync(file);
+  const text = raw.toString('utf8');
+  return Buffer.from(text, 'utf8').equals(raw) ? text : null;
+}
+
 const KEPT = (why, rel) => `kept (${why}, not written): ${toPosix(rel)}`;
 const LINKED = (rel) => KEPT('symlink in path', rel);
 
@@ -130,6 +139,8 @@ function tally(ctx, outcome) {
 
 export function installFile(projectRoot, destRel, content, ctx) {
   const relPosix = toPosix(destRel);
+  // Whatever happens below, this version ships the path, so prune must never see it as stale.
+  ctx.current?.add(relPosix);
   const dest = path.join(projectRoot, destRel);
   const next = normalizeEol(content);
   const nextHash = sha256(next);
@@ -192,7 +203,8 @@ export function installFile(projectRoot, destRel, content, ctx) {
   // they never made.
   ctx.warnings.push(owned === currentHash
     ? `kept (ours, older version — run \`npx @warnyin/sdlc update\` to refresh): ${relPosix}`
-    : `kept (user-modified): ${relPosix}`);
+    : `kept (user-modified): ${relPosix}`
+      + (relPosix.startsWith('sdlc/.hooks/') ? ' — an old hook file may not load with the new ones; delete it and re-run update to get ours' : ''));
   return tally(ctx, 'kept');
 }
 
@@ -295,7 +307,8 @@ function installMarkerBlock(projectRoot, destRel, content, ctx) {
   };
   if (!fs.existsSync(dest)) return write(block);
 
-  const current = fs.readFileSync(dest, 'utf8');
+  const current = readUserText(dest);
+  if (current === null) return void ctx.warnings.push(KEPT(NOT_UTF8, destRel));
   // Our block takes the user's line endings, so a CRLF file stays all CRLF.
   const eol = current.includes('\r\n') ? '\r\n' : '\n';
   const start = current.indexOf(MARKER);
@@ -313,32 +326,52 @@ function installMarkerBlock(projectRoot, destRel, content, ctx) {
   ctx.warnings.push(`kept (edited sdlc block, still the old rules): ${toPosix(destRel)} — delete it from ${MARKER} to ${MARKER_END}, then re-run update`);
 }
 
-export function installClaudeHooks(projectRoot, ctx) {
-  const settingsPath = path.join(projectRoot, '.claude', 'settings.json');
+function hasOurHooks(projectRoot) {
+  const file = path.join(projectRoot, '.claude', 'settings.json');
+  return pathIsContained(projectRoot, file) && fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('sdlc/.hooks/');
+}
+
+// `edit` is mergeHookSettings to install our entries, removeHookSettings to take them out.
+export function installClaudeHooks(projectRoot, ctx, edit = mergeHookSettings) {
+  const rel = path.join('.claude', 'settings.json');
+  const settingsPath = path.join(projectRoot, rel);
   // Neither read nor written through a link: the merge would carry the link target's content.
   if (!pathIsContained(projectRoot, settingsPath)) {
-    ctx?.warnings.push(LINKED(path.join('.claude', 'settings.json')));
+    ctx?.warnings.push(LINKED(rel));
     return false;
   }
   let current = {};
   if (fs.existsSync(settingsPath)) {
+    const text = readUserText(settingsPath);
+    if (text === null) {
+      ctx?.warnings.push(KEPT(NOT_UTF8, rel));
+      return false;
+    }
     try {
-      current = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+      current = JSON.parse(text);
     } catch {
       throw new Error('.claude/settings.json is not valid JSON — fix it, then re-run init');
     }
   }
-  const merged = mergeHookSettings(current);
-  const why = writeInProject(projectRoot, settingsPath, JSON.stringify(merged, null, 2) + '\n');
-  if (why) ctx?.warnings.push(KEPT(why, path.join('.claude', 'settings.json')));
+  const why = writeInProject(projectRoot, settingsPath, JSON.stringify(edit(current), null, 2) + '\n');
+  if (why) ctx?.warnings.push(KEPT(why, rel));
   return !why;
 }
+
+const MARKER_ADAPTERS = [
+  ['copilot', path.join('.github', 'copilot-instructions.md'), 'adapters/copilot.md'],
+  ['cline', '.clinerules', 'adapters/cline.md'],
+  ['gemini', 'GEMINI.md', 'adapters/gemini.md'],
+  ['agents-md', 'AGENTS.md', 'adapters/agents-md.md'],
+];
 
 function installToolAdapters(projectRoot, tools, ctx) {
   if (tools.includes('claude')) {
     copyTree(path.join(PAYLOAD, 'adapters/claude/commands'), path.join('.claude', 'commands'), projectRoot, ctx);
     copyTree(path.join(PAYLOAD, 'adapters/claude/agents'), path.join('.claude', 'agents'), projectRoot, ctx);
     installClaudeHooks(projectRoot, ctx);
+  } else if (ctx.mode === 'update' && hasOurHooks(projectRoot)) {
+    installClaudeHooks(projectRoot, ctx, removeHookSettings);
   }
   if (tools.includes('cursor')) {
     installFile(projectRoot, path.join('.cursor', 'rules', 'sdlc.mdc'), renderAdapter('adapters/cursor.mdc'), ctx);
@@ -346,17 +379,12 @@ function installToolAdapters(projectRoot, tools, ctx) {
   if (tools.includes('windsurf')) {
     installFile(projectRoot, path.join('.windsurf', 'rules', 'sdlc.md'), renderAdapter('adapters/windsurf.md'), ctx);
   }
-  if (tools.includes('copilot')) {
-    installMarkerBlock(projectRoot, path.join('.github', 'copilot-instructions.md'), renderAdapter('adapters/copilot.md'), ctx);
-  }
-  if (tools.includes('cline')) {
-    installMarkerBlock(projectRoot, '.clinerules', renderAdapter('adapters/cline.md'), ctx);
-  }
-  if (tools.includes('gemini')) {
-    installMarkerBlock(projectRoot, 'GEMINI.md', renderAdapter('adapters/gemini.md'), ctx);
-  }
-  if (tools.includes('agents-md')) {
-    installMarkerBlock(projectRoot, 'AGENTS.md', renderAdapter('adapters/agents-md.md'), ctx);
+  for (const [tool, destRel, template] of MARKER_ADAPTERS) {
+    // Deselecting a tool leaves our block in the user's file, so `update` keeps that block current too.
+    const dest = path.join(projectRoot, destRel);
+    const present = ctx.mode === 'update' && pathIsContained(projectRoot, dest) && fs.existsSync(dest)
+      && fs.readFileSync(dest, 'utf8').includes(MARKER);
+    if (tools.includes(tool) || present) installMarkerBlock(projectRoot, destRel, renderAdapter(template), ctx);
   }
   if (tools.includes('kimi')) {
     installFile(projectRoot, path.join('.kimi-code', 'AGENTS.md'), renderAdapter('adapters/kimi.md'), ctx);
@@ -415,6 +443,7 @@ function scaffoldSdlc(projectRoot, tools, ctx) {
 // manifest is missing, would freeze it and the notice would repeat after every update.
 function recordPayloadVersion(projectRoot, ctx) {
   const rel = path.join('sdlc', '.hooks', 'version.json');
+  ctx.current?.add(toPosix(rel));
   const content = `${JSON.stringify({ version: pkgVersion() })}\n`;
   // Same rule as installFile: never write through a link on the path.
   const why = writeInProject(projectRoot, path.join(projectRoot, rel), content);
@@ -451,7 +480,11 @@ export function ensureGitignore(projectRoot, ctx) {
     ctx?.warnings.push(LINKED('.gitignore'));
     return;
   }
-  let current = fs.existsSync(giPath) ? fs.readFileSync(giPath, 'utf8') : '';
+  let current = fs.existsSync(giPath) ? readUserText(giPath) : '';
+  if (current === null) {
+    ctx?.warnings.push(KEPT(NOT_UTF8, '.gitignore'));
+    return;
+  }
   if (current.split(/\r?\n/).some((l) => l.trim() === entry)) return;
   const eol = current.includes('\r\n') ? '\r\n' : '\n';
   if (current && !current.endsWith('\n')) current += eol;
@@ -628,7 +661,11 @@ export function persistToolsLine(configPath, tools, { projectRoot = path.dirname
     warnings?.push(LINKED(path.relative(projectRoot, configPath)));
     return false;
   }
-  const raw = fs.readFileSync(configPath, 'utf8');
+  const raw = readUserText(configPath);
+  if (raw === null) {
+    warnings?.push(KEPT(NOT_UTF8, path.relative(projectRoot, configPath)));
+    return false;
+  }
   if (!/^tools:/m.test(raw)) return false;
   // A replacer FUNCTION, not a string: `recorded` (unioned in by cmdInit) is free text read
   // back from the project's own config.yaml, not validated against the TOOLS registry the way
@@ -667,7 +704,7 @@ export function cmdUpdate(projectRoot, args) {
   const wasAt = installedVersion(projectRoot);
 
   const oldManifest = readManifestFile(projectRoot);
-  const ctx = { mode: 'update', manifest: new Map(), oldManifest, warnings, stats: {} };
+  const ctx = { mode: 'update', manifest: new Map(), current: new Set(), oldManifest, warnings, stats: {} };
   const shipped = loadShippedHashes();
   if (shipped.error) ctx.warnings.push(`reclaim skipped: ${shipped.error}`);
   else ctx.shipped = shipped.paths;
@@ -677,7 +714,7 @@ export function cmdUpdate(projectRoot, args) {
   ensureGitignore(projectRoot, ctx);
 
   // Prune: old-manifest entries no longer in the payload, guarded six ways.
-  const { stale, rejected, unproven, overCap } = computeStale(oldManifest, new Set(ctx.manifest.keys()), ctx.shipped);
+  const { stale, rejected, unproven, overCap } = computeStale(oldManifest, ctx.current, ctx.shipped);
   for (const r of rejected) ctx.warnings.push(`prune rejected: ${r.path} (${r.reason})`);
   let pruned = 0;
   if (overCap && !args.force) {
