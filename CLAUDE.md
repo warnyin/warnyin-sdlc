@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 `@warnyin/sdlc` is a zero-dependency Node CLI that **installs an AI-SDLC framework into other
-projects**: one flow, `/sdlc:pr`, from a task to a reviewed pull request. Almost nothing here runs at "app" runtime — the deliverable is `payload/`, a tree of
+projects**: one flow, `/sdlc:new`, from a task to a reviewed pull request. Almost nothing here runs at "app" runtime — the deliverable is `payload/`, a tree of
 markdown + hook scripts that `bin/cli.mjs` copies into a target project as `sdlc/`, `.claude/`,
 `.cursor/rules/`, etc. When editing, always ask *"is this the installer, or is this what gets
 installed?"*
@@ -125,7 +125,7 @@ regressions (path traversal, symlink escapes, prune scope) have a dedicated file
 
 ## Dogfooding
 
-This repo runs its own framework: work goes through `/sdlc:pr`, and `sdlc/harness.md` +
+This repo runs its own framework: work goes through `/sdlc:new`, and `sdlc/harness.md` +
 `sdlc/context/constitution.md` are the project's real config. `sdlc/changes/archive/` is history from
 before 1.0.0. The installer-owned mirrors
 (`sdlc/.playbook/`, `sdlc/.hooks/`, `sdlc/.state/`, `.claude/`) are **gitignored** — after a fresh

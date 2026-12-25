@@ -9,7 +9,7 @@ import { PRUNE_BLAST_CAP } from '../lib/manifest.mjs';
 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const OLD = '# shipped by 0.33.1\n';
-const OLD_BLOCK = '<!-- sdlc:start -->\nold rules: run /sdlc:new\n<!-- sdlc:end -->\n';
+const OLD_BLOCK = '<!-- sdlc:start -->\nold rules: run /sdlc:ship\n<!-- sdlc:end -->\n';
 
 function oldProject(t) {
   const dir = makeTempProject(t);
@@ -75,7 +75,7 @@ test('upgrade: our unedited block is replaced in place, an edited one is kept an
   assert.equal(res.status, 0, res.stderr);
   const agents = read('AGENTS.md');
   assert.ok(agents.startsWith('# mine\r\n\r\n<!-- sdlc:start -->') && agents.endsWith('<!-- sdlc:end -->\r\n\r\nafter\r\n'), agents);
-  assert.ok(agents.includes('pr.md') && !agents.includes('/sdlc:new'), 'the new rules are in');
+  assert.ok(agents.includes('new.md') && !agents.includes('/sdlc:ship'), 'the new rules are in');
   assert.equal(agents.replace(/\r\n/g, '').includes('\n'), false, 'still all CRLF');
   assert.equal(read('GEMINI.md'), editedBlock);
   assert.match(res.stderr, /kept \(edited sdlc block, still the old rules\): GEMINI\.md/);
@@ -136,5 +136,5 @@ test('update without claude takes our hooks out of its settings and refreshes a 
   const res = runCli(dir, ['update', '--tool', 'cursor'], { env: { WARNYIN_SDLC_SHIPPED_HASHES: ledger, NO_UPDATE_NOTIFIER: '1' } });
   assert.equal(res.status, 0, res.stderr);
   assert.deepEqual(JSON.parse(read('.claude/settings.json')).hooks, { Stop: [{ hooks: [{ type: 'command', command: 'mine.sh' }] }] });
-  assert.ok(!read('GEMINI.md').includes('/sdlc:new'));
+  assert.ok(!read('GEMINI.md').includes('/sdlc:ship'));
 });

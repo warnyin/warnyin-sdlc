@@ -1,6 +1,6 @@
 ---
 name: sdlc-reviewer
-description: Independent reviewer for /sdlc:pr step 4 — reads the whole change and the code it touches, and reports data loss, security, bugs, missing tests, spec drift and over-build. Read-only.
+description: Independent reviewer for /sdlc:new step 4 — reads the whole change and the code it touches, and reports data loss, security, bugs, missing tests, spec drift and over-build. Read-only.
 tools: Read, Grep, Glob
 model: sonnet
 ---

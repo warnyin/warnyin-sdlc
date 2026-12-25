@@ -64,7 +64,7 @@ test('init-manifest-carryover: row 2 - stale-but-owned file is refreshed by upda
   assert.equal(res1.status, 0, `first init failed: ${res1.stderr}`);
 
   const manifestPath = path.join(dir, 'sdlc', '.state', 'manifest');
-  const claudeFile = '.claude/commands/sdlc/pr.md';
+  const claudeFile = '.claude/commands/sdlc/new.md';
   const claudePath = path.join(dir, claudeFile);
   const currentPayloadContent = fs.readFileSync(claudePath, 'utf8');
 
@@ -162,7 +162,7 @@ test('init-manifest-carryover: row 4 - init --tool none preserves all entries', 
 
 // ========== Contract Row 5 ==========
 // Integration: given a project inited with --tool claude whose
-// .claude/commands/sdlc/pr.md has been deleted, when init --tool kimi runs,
+// .claude/commands/sdlc/new.md has been deleted, when init --tool kimi runs,
 // then that entry is still in the manifest, and a later update writes the file back
 test('init-manifest-carryover: row 5 - deleted file entry survives and is restored by update', (t) => {
   const dir = makeTempProject(t);
@@ -172,7 +172,7 @@ test('init-manifest-carryover: row 5 - deleted file entry survives and is restor
   assert.equal(res1.status, 0, `first init failed: ${res1.stderr}`);
 
   // Delete a claude file
-  const deletedFile = '.claude/commands/sdlc/pr.md';
+  const deletedFile = '.claude/commands/sdlc/new.md';
   const deletedPath = path.join(dir, deletedFile);
   assert.ok(fs.existsSync(deletedPath), `precondition: ${deletedFile} should exist after init`);
   fs.rmSync(deletedPath);

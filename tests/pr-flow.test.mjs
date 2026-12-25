@@ -23,13 +23,13 @@ const RULES = [
   'The human merges; you never do.',
 ];
 
-test('pr.md states every rule of the flow', () => {
-  const text = oneLine(payload('playbook', 'pr.md'));
+test('new.md states every rule of the flow', () => {
+  const text = oneLine(payload('playbook', 'new.md'));
   assert.deepEqual(RULES.filter((r) => !text.includes(r)), []);
 });
 
 test('nothing the package installs or documents as current names a removed command', () => {
-  const removed = /\/sdlc:(new|design|contract|build|verify|review|ship|autopilot|auto|groom|converge|next|observe)\b|journal\.mjs|session-summary/;
+  const removed = /\/sdlc:(design|contract|build|verify|review|ship|autopilot|auto|groom|converge|next|observe)\b|journal\.mjs|session-summary/;
   const files = fs.readdirSync(path.join(PKG_ROOT, 'payload'), { recursive: true })
     .map((f) => path.join('payload', f)).filter((f) => fs.statSync(path.join(PKG_ROOT, f)).isFile());
   assert.ok(files.length > 20, 'the payload was read');

@@ -55,12 +55,12 @@ test('createStyle: disabled style is the identity function', () => {
 
 test('summarizeInstall: counts payload artifacts by kind', () => {
   const keys = [
-    '.claude/commands/sdlc/pr.md',
+    '.claude/commands/sdlc/new.md',
     '.claude/commands/sdlc/steer.md',
     '.claude/agents/sdlc-reviewer.md',
     'sdlc/.hooks/guard-writes.mjs',
     'sdlc/.hooks/lib/caps.mjs',
-    'sdlc/.playbook/pr.md',
+    'sdlc/.playbook/new.md',
     'sdlc/.playbook/templates/spec.md',
     '.cursor/rules/sdlc.mdc',
   ];
@@ -79,7 +79,7 @@ test('summarizeInstall: counts payload artifacts by kind', () => {
 test('startHints: gives a per-tool first command', () => {
   const claude = startHints(['claude']).join('\n');
   assert.match(claude, /\/sdlc:init/);
-  assert.match(claude, /\/sdlc:pr/);
+  assert.match(claude, /\/sdlc:new/);
   const cursor = startHints(['cursor']).join('\n');
   assert.doesNotMatch(cursor, /\/sdlc:init/, 'cursor has no slash commands');
   assert.match(cursor, /sdlc/);
@@ -244,7 +244,7 @@ test('update: a config predating the tools key still falls back to claude', (t) 
   fs.writeFileSync(configPath, stripped);
   const res = runCli(dir, ['update']);
   assert.equal(res.status, 0, res.stderr);
-  assert.ok(fs.existsSync(path.join(dir, '.claude/commands/sdlc/pr.md')));
+  assert.ok(fs.existsSync(path.join(dir, '.claude/commands/sdlc/new.md')));
 });
 
 test('init: rejects "all" combined with a named tool', (t) => {

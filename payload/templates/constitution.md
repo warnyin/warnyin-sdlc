@@ -5,7 +5,7 @@
 - <runtime / framework / db — one line each>
 
 ## Hard rules (SHALL / SHALL NOT only — no advice)
-- The agent SHALL take every task through `/sdlc:pr` and SHALL NOT merge.
+- The agent SHALL take every task through `/sdlc:new` and SHALL NOT merge.
 - The agent SHALL prove by running it any assumption that removes work ("already covered",
   "unchanged", "harmless") — or say it is unverified.
 - A behavior change SHALL carry its test and its `sdlc/specs/` edit in the same PR.

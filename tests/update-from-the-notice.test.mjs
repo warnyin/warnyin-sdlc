@@ -191,7 +191,7 @@ describe('update-from-the-notice', () => {
 
   it('row 10: work in progress is reported and deferring recommended', () => {
     const text = oneLine(playbook());
-    assert.ok(text.includes('An update replaces `sdlc/.playbook/*`. When this branch has an open `/sdlc:pr` task or uncommitted changes under `sdlc/` or `.claude/`, say so as part of the choice and recommend deferring.'));
+    assert.ok(text.includes('An update replaces `sdlc/.playbook/*`. When this branch has an open `/sdlc:new` task or uncommitted changes under `sdlc/` or `.claude/`, say so as part of the choice and recommend deferring.'));
     assert.ok(text.includes('run `/sdlc:steer` to fix those lines with the person, and never edit them without a yes.'));
   });
 

@@ -116,7 +116,7 @@ as a second copy, so the two adapters cannot drift apart.
 #### Scenario: a command is never fired without being asked for
 - WHEN the agent is deciding on its own what to invoke
 - THEN a command skill is not automatically invocable — commands run because a person asked, the
-  same as a slash command in Claude Code, since `pr` pushes a branch and opens a pull request
+  same as a slash command in Claude Code, since `new` pushes a branch and opens a pull request
 
 ### Requirement: The Kimi skills tree is owned and reclaimable
 The system SHALL record every installed Kimi skill file in the manifest and SHALL allow prune to

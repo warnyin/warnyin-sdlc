@@ -8,13 +8,13 @@ plan (you say go) → branch → build + tests + PR → review, up to 3 rounds �
 
 | Command | What it does | Playbook |
 |---|---|---|
-| `/sdlc:pr <task>` | the whole flow, for every task | `pr.md` |
+| `/sdlc:new <task>` | the whole flow, for every task | `new.md` |
 | `/sdlc:init` | interview once, write constitution and harness | `init.md` |
 | `/sdlc:steer` | change the rules the agent loads | `steer.md` |
 | `/sdlc:update` | act on the update notice | `update.md` |
 | `/sdlc:feedback` | report a problem in the framework | `feedback.md` |
 
-A tool without these commands runs a playbook when asked: "follow `sdlc/.playbook/pr.md` for <task>".
+A tool without these commands runs a playbook when asked: "follow `sdlc/.playbook/new.md` for <task>".
 
 Living specs are in `sdlc/specs/<capability>/spec.md`: observable behavior only, edited in the PR
 that changes it. `npx @warnyin/sdlc validate` checks the rules, spec size and line caps.

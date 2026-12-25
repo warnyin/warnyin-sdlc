@@ -1,4 +1,4 @@
-# /sdlc:pr <task | issue link | PR link> — one task, from request to a reviewed PR
+# /sdlc:new <task | issue link | PR link> — one task, from request to a reviewed PR
 
 Every change takes these five steps, whatever its size or risk. The PR is the record: there is no
 change folder, contract file or archive. The human merges; you never do.

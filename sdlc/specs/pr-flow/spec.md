@@ -1,7 +1,7 @@
 # Spec: pr-flow
 
 ## Purpose
-How `/sdlc:pr` takes one task from a request to a reviewed pull request.
+How `/sdlc:new` takes one task from a request to a reviewed pull request.
 
 ## Requirements
 
@@ -10,7 +10,7 @@ The system SHALL reply with the plan, the assumptions, the open questions and th
 the human's go before it writes code, pushes a branch or opens a pull request.
 
 #### Scenario: a new task
-- WHEN the human types `/sdlc:pr Add rate limiting`
+- WHEN the human types `/sdlc:new Add rate limiting`
 - THEN the first reply is a plan and no file, branch or PR exists yet
 
 ### Requirement: Tests and specs travel with the code

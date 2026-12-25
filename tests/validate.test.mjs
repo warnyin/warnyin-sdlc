@@ -44,7 +44,7 @@ test('context: steering with inclusion paths but no pathMatch is an error', (t) 
 test('rules that name a removed command are warned about with file and line; --strict fails on them', (t) => {
   const dir = initProject(t);
   fs.writeFileSync(path.join(dir, 'sdlc/context/constitution.md'), [
-    '# Constitution', '- edit specs only in `/sdlc:ship`', '- Changes flow: new → [design] → contract', '- `/sdlc:pr` and `/sdlc:steer` stay', '',
+    '# Constitution', '- edit specs only in `/sdlc:ship`', '- Changes flow: new → [design] → contract', '- `/sdlc:new` and `/sdlc:steer` stay', '',
   ].join('\n'));
   fs.writeFileSync(path.join(dir, 'sdlc/harness.md'), '# Harness\n- run `journal.mjs note x`\n- npx @warnyin/sdlc archive x\n');
   const issues = validateContext(path.join(dir, 'sdlc'));

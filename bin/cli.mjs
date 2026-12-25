@@ -284,7 +284,7 @@ export function renderKimiSkill(stage, description, playbook, hint = '') {
     '---',
     `name: sdlc-${stage}`,
     `description: ${yamlQuote(description)}`,
-    // A stage runs because a person asked for it — `pr` pushes and opens a pull request, so
+    // A stage runs because a person asked for it — `new` pushes and opens a pull request, so
     // the model must not be able to fire one on its own. Mirrors a Claude slash command.
     'disableModelInvocation: true',
     '---',
@@ -546,7 +546,7 @@ function printInitSummary(tools, ctx, style, symbols, { configExisted, toolsAdde
   for (const a of s.adapters.filter((a) => a.tool !== 'claude')) {
     line(`Rules for ${toolName(a.tool)}: ${a.path}`);
   }
-  if (s.kimiSkills) line(`${s.kimiSkills} skills in .kimi-code/skills/ — start with \`/skill:sdlc-pr\``);
+  if (s.kimiSkills) line(`${s.kimiSkills} skills in .kimi-code/skills/ — start with \`/skill:sdlc-new\``);
   line(`${s.hooks} hooks in sdlc/.hooks/`);
   line(`Playbook: sdlc/.playbook/ (${s.playbook} files + ${s.templates} templates)`);
   const configNote = toolsAdded?.length
@@ -774,7 +774,7 @@ function reportLeftovers(sdlcRoot) {
     .filter((d) => d.isDirectory() && d.name.toLowerCase() !== 'archive').map((d) => d.name);
   if (!open.length) return;
   console.warn(shownLines(`⚠ ${open.length} open change(s) in sdlc/changes/ (${open.join(', ')}) — kept, but the 1.0.0 flow does not read them.`
-    + ' Continue each with /sdlc:pr, or merge a finished Delta with `npx @warnyin/sdlc@0.33.1 archive <id>`.'));
+    + ' Continue each with /sdlc:new, or merge a finished Delta with `npx @warnyin/sdlc@0.33.1 archive <id>`.'));
 }
 
 // An update that moves the project backwards is still an update — it just must never look

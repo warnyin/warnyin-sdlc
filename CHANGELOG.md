@@ -5,11 +5,12 @@
 **Breaking.** The staged pipeline is gone. Every task, of any size, now takes one flow that ends in a
 reviewed pull request.
 
-- **One command does the work: `/sdlc:pr <task | issue link | PR link>`**: plan and wait for your go →
+- **One command does the work: `/sdlc:new <task | issue link | PR link>`**: plan and wait for your go →
   branch → build and open the PR → at most three review rounds by an agent that did not write the code →
   report. Tests and the spec edit are part of the same PR. It never merges. Without GitHub the same flow
-  ends in a reviewed local branch.
-- **Removed commands**: `/sdlc:new`, `design`, `contract`, `build`, `verify`, `review`, `ship`, `auto`,
+  ends in a reviewed local branch. The name is not new, the behavior is: `/sdlc:new` used to open a
+  change folder and stop.
+- **Removed commands**: `/sdlc:design`, `contract`, `build`, `verify`, `review`, `ship`, `auto`,
   `autopilot`, `groom`, `converge`, `next` and `observe`. `init`, `steer`, `update` and `feedback` stay.
   Also removed: the CLI's `status`, `observe`, `archive`, `artifact`, `overlap` and `skills`, nine agents
   (one, `sdlc-reviewer`, replaces them), three skills, tiers, contracts, journals and cost reports.
@@ -24,7 +25,7 @@ reviewed pull request.
   constitution lock and the `sdlc/.state/` lock stay.
 - **`/sdlc:init` offers the ponytail plugin**: in Claude Code the interview asks once whether to enable
   [ponytail](https://github.com/DietrichGebert/ponytail), a third-party plugin that pushes for smaller
-  diffs. It is optional, and anything but a yes writes nothing. With it, `/sdlc:pr` reviews with ponytail's
+  diffs. It is optional, and anything but a yes writes nothing. With it, `/sdlc:new` reviews with ponytail's
   own review skill.
 
 **Before you update**: finish open changes, or merge a finished one later with
