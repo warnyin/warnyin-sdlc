@@ -1,4 +1,4 @@
 # Warnyin SDLC workflow rules
-Stage playbooks: `sdlc/.playbook/` (start at README.md) — read the stage playbook before acting.
+Playbooks: `sdlc/.playbook/` (start at README.md) — follow `pr.md` for every task.
 
 {{RULES_CARD}}

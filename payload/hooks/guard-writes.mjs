@@ -1,25 +1,19 @@
 #!/usr/bin/env node
-// PreToolUse hook — the deterministic guardrail ("things the agent should
-// never forget but often does"). Denies direct edits to:
-//   sdlc/specs/**              outside an open ship gate
-//   sdlc/changes/archive/**    outside an open ship gate
+// PreToolUse hook — denies direct edits to:
 //   sdlc/context/constitution.md (existing) outside an open steer gate
-//   sdlc/.state/** and any journal.ndjson   always (machine-owned)
-// The sanctioned paths are the CLI (`warnyin-sdlc archive`) and the gates
-// opened by `journal.mjs open-ship|open-steer`.
+//   sdlc/.state/**                          always (machine-owned)
+// and any sdlc/ path that resolves through a symlink. `gate.mjs open-steer` opens the gate.
 
 import fs from 'node:fs';
 import process from 'node:process';
 import path from 'node:path';
 import {
-  resolveRoots, readStdinJson, readPhase, activeChange, appendJournal, toPosixRel, lexicalPosixRel,
+  resolveRoots, readStdinJson, readPhase, toPosixRel, lexicalPosixRel,
 } from './_shared.mjs';
-import { pickSessionId } from './lib/active.mjs';
 
 const { sdlcRoot, projectRoot } = resolveRoots(import.meta.url);
 
-function deny(reason, rel, sessionId) {
-  appendJournal(sdlcRoot, activeChange(sdlcRoot, sessionId), { event: 'guard', action: 'deny', path: rel, reason });
+function deny(reason) {
   console.log(JSON.stringify({
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
@@ -32,28 +26,16 @@ function deny(reason, rel, sessionId) {
 // Evaluate the lock rules against ONE view of the path. Returns true when a
 // deny was emitted. Rules must hold for BOTH the lexical (claimed) and the
 // realpath-resolved view — a symlink must never weaken a lock.
-function guard(rel, phase, sessionId) {
-  if (rel.startsWith('sdlc/.state/') || rel.endsWith('journal.ndjson')) {
-    deny(`"${rel}" is machine-owned (hooks/CLI write it) — never edit it by hand.`, rel, sessionId);
-    return true;
-  }
-  if (rel.startsWith('sdlc/specs/') || rel.startsWith('sdlc/changes/archive/')) {
-    if (phase?.phase === 'ship') return false;
-    deny(
-      `"${rel}" is write-locked outside ship. Living specs change only by merging a change's Delta: `
-      + 'run `warnyin-sdlc archive <id>` (or `node sdlc/.hooks/journal.mjs open-ship <id>` first if you must edit).',
-      rel,
-      sessionId,
-    );
+function guard(rel, phase) {
+  if (rel.startsWith('sdlc/.state/')) {
+    deny(`"${rel}" is machine-owned (hooks/CLI write it) — never edit it by hand.`);
     return true;
   }
   if (rel === 'sdlc/context/constitution.md' && fs.existsSync(path.join(projectRoot, rel))) {
-    if (phase?.phase === 'steer' || phase?.phase === 'ship') return false;
+    if (phase?.phase === 'steer') return false;
     deny(
       'The constitution is always-loaded context — edits go through /sdlc:steer '
-      + '(`node sdlc/.hooks/journal.mjs open-steer` opens the gate).',
-      rel,
-      sessionId,
+      + '(`node sdlc/.hooks/gate.mjs open-steer` opens the gate).',
     );
     return true;
   }
@@ -65,7 +47,6 @@ async function main() {
   const filePath = input?.tool_input?.file_path ?? input?.tool_input?.notebook_path;
   if (!filePath || !fs.existsSync(sdlcRoot)) return;
 
-  const sessionId = pickSessionId(input?.session_id, process.env.CLAUDE_CODE_SESSION_ID);
   const abs = path.resolve(projectRoot, filePath);
   const relLexical = lexicalPosixRel(projectRoot, abs);
   const relReal = toPosixRel(projectRoot, abs);
@@ -74,13 +55,13 @@ async function main() {
   // the project) went through a symlink — deny conservatively; a symlink must
   // never disable the write-lock.
   if (relLexical?.startsWith('sdlc/') && relReal !== relLexical) {
-    deny(`"${relLexical}" resolves through a symlink to "${relReal ?? 'outside the project'}" — refusing to touch it.`, relLexical, sessionId);
+    deny(`"${relLexical}" resolves through a symlink to "${relReal ?? 'outside the project'}" — refusing to touch it.`);
     return;
   }
 
   const phase = readPhase(sdlcRoot);
   for (const rel of new Set([relLexical, relReal].filter(Boolean))) {
-    if (rel.startsWith('sdlc/') && guard(rel, phase, sessionId)) return;
+    if (rel.startsWith('sdlc/') && guard(rel, phase)) return;
   }
 }
 

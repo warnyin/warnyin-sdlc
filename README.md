@@ -1,13 +1,10 @@
 # @warnyin/sdlc
 
-**Spec-driven, AI-driven SDLC for coding agents — token-lean by construction.**
+**One task, one reviewed pull request, for coding agents.**
 
-Operationalizes the *"New SDLC with Vibe Coding"* (Day-1) work process: the human configures
-the harness once; the AI drives changes end-to-end through contract-first gates; deterministic
-hooks and a validator enforce the rules; a journal prices every change in real tokens.
-
-Inspired by OpenSpec (delta specs, archive lifecycle), spec-kit (artifact grammar), and
-Kiro (steering + enforced hooks) — tuned for minimum context residency.
+You say what you want. The agent plans it and waits for your go, builds it on a branch with tests, opens
+a pull request, has an agent that did not write the code review it, fixes what is real, and hands you a
+PR to merge. Living specs keep what the system does; hooks keep the rules loaded and guarded.
 
 ## Install
 
@@ -28,67 +25,43 @@ npx @warnyin/sdlc init --tool none            # sdlc/ framework only, no agent a
 Then in your coding agent:
 
 ```
-/sdlc:init                      # interview → constitution + harness (the one human gate)
-/sdlc:auto Add rate limiting    # AI runs new → contract → build → verify → ship
-/sdlc:auto add-rate-limiting    # already opened it with /sdlc:new? auto resumes from there
-/sdlc:new Add rate limiting --auto   # any stage takes --auto: confirm once, then run to ship
-/sdlc:autopilot Add rate limiting    # a delegate: one grill up front, then it decides and ships
+/sdlc:init                      # once: a short interview writes your constitution and harness
+/sdlc:pr Add rate limiting      # every task, from request to a reviewed PR
+/sdlc:pr <issue link>           # the same, from a ticket
+/sdlc:pr <PR link>              # carry on with an open PR: answer its comments, fix, review again
 ```
-
-`--auto` asks everything up front — scope, tier, each ambiguity, and every escalation
-it wants pre-approved as its own line you can refuse — then runs unattended. Nothing
-is written until you confirm, the approval covers that run only, and anything you did
-not pre-approve still stops and asks.
-
-`/sdlc:autopilot` goes one step further: it grills you once — the requirement, your priority
-order among requirement, quality, time and cost, every escalation, each hard-floor item — writes
-that mandate to `grill.md`, then runs to ship without asking again. Whatever it meets that you
-did not settle, it decides by your priorities, preferring the reversible option, and records
-before acting — one line in `grill.md` with how to undo it, one `preauth=pilot` journal event.
-The digest hands every such decision back to you, hard-floor first. Refuse the "hard-floor found
-mid-run" item and that condition still stops. It resumes a change you already opened.
 
 ## How it works
 
+`/sdlc:pr` takes the same five steps whatever the size of the task:
+
+1. **Plan**: the task, the plan, the assumptions, the open questions and the risks. It waits for your go.
+2. **Branch**: a new worktree from the default branch, so your uncommitted work is never touched.
+3. **Build and open the PR**: the least code that works, its test, and the spec edit, in one PR.
+4. **Review**: a fresh agent posts findings on the PR; the agent fixes the real ones and answers the rest.
+   At most three rounds, then it stops and asks.
+5. **Report**: what was fixed, what was rejected and why, what was not checked. You merge; it never does.
+
+It needs the [GitHub CLI](https://cli.github.com), signed in. Without it the same steps end in a reviewed
+local branch instead of a PR.
+
 ```
 sdlc/
-├── context/constitution.md   ≤30 lines — the ONLY always-loaded prose (hook-injected)
+├── context/constitution.md   ≤30 lines, loaded in every session by a hook
 ├── context/steering/*.md     scoped knowledge · inclusion: always|paths|manual|agent
-├── harness.md                tools, model + stage routing, tier triage, autonomy policy
-├── specs/<capability>/       living specs — WHEN/THEN SHALL, merged mechanically at ship
-├── changes/<id>/             one change: change.md (Why+Delta+Tasks) + contract/
-└── changes/archive/          shipped changes + digests (the async human touchpoint)
+├── harness.md                commands, tools and risk areas of this project
+└── specs/<capability>/       living specs: what the system does, edited in the same PR as the code
 ```
 
-- **Contract-first**: tests + evals are written *before* code and gate everything after.
-- **AI-driven, exception-only humans**: the autonomy policy in `harness.md` decides what
-  auto-ships and what escalates (hard-floor: security/payments/data-loss/irreversible).
-- **Managed hooks** (Claude Code): SessionStart injects ≤60 lines of static context;
-  PreToolUse write-locks living specs; PostToolUse validates caps and points at steering;
-  Stop journals real token usage. Other tools get the same rules as prose + the validator.
-- **Self-improving, leaner over time**: a post-ship learner proposes rules with evidence;
-  the always-loaded budget is fixed, so learning must distill, not accumulate.
-- **Measured**: `npx @warnyin/sdlc observe` — tokens/cost per change, first-pass rate,
-  lead time, dead steering, context-overflow flags.
-- **Routed by cost** (Claude Code): mechanical stages run on cheaper models (verify on haiku,
-  build on sonnet), and judgment stages keep your session's model. Unattended runs hand build
-  tasks and test runs to subagents at their tier.
-
-### Retuning model routing
-
-`sdlc/harness.md § Stage routing` sets the tier for unattended delegation: the `build` row is
-the default task tier and the `verify` row is the test runner's model. Tiers are cheap, balanced,
-deepest and session. A project installed before 0.21.0 has no such table, and it uses the
-defaults. To retune, copy the `## Stage routing` table from `sdlc/.playbook/routing.md` into
-your `harness.md` and edit the rows. `update` never touches `harness.md`. To change the model of
-a command you type directly, edit `model:` in `.claude/commands/sdlc/<stage>.md`; `update` keeps
-your edit.
+- **Managed hooks** (Claude Code): SessionStart injects ≤60 lines of context; PreToolUse locks the
+  constitution (edit it through `/sdlc:steer`) and `sdlc/.state/`; PostToolUse checks line caps and points
+  at the steering file for the area being edited. Other tools get the same rules as prose.
 
 ### Optional: use it with ponytail
 
 [ponytail](https://github.com/DietrichGebert/ponytail) is a separate plugin that pushes the agent
-toward the smallest change that works. You do not need it: the build stage already climbs its own
-minimal-code ladder. `/sdlc:init` asks whether to enable it and sets it up only on a yes. To enable it
+toward the smallest change that works. You do not need it: `/sdlc:pr` already asks for the least
+code that works. `/sdlc:init` asks whether to enable it and sets it up only on a yes. To enable it
 later in a Claude Code project, merge this into `.claude/settings.json` (`update` keeps it):
 
 ```json
@@ -97,14 +70,15 @@ later in a Claude Code project, merge this into `.claude/settings.json` (`update
     "ponytail": { "source": { "source": "github", "repo": "DietrichGebert/ponytail" } }
   },
   "enabledPlugins": { "ponytail@ponytail": true },
-  "env": { "PONYTAIL_SUBAGENT_MATCHER": "^sdlc-builder$" }
+  "env": { "PONYTAIL_SUBAGENT_MATCHER": "^(?!sdlc-reviewer$)" }
 }
 ```
 
 If the plugin is not active in a new session, run `/plugin marketplace add DietrichGebert/ponytail`,
-then `/plugin install ponytail@ponytail`. The matcher keeps ponytail's rules out of the subagents
-that write contract tests and review. Your main session still gets them, so add this rule to
-`sdlc/context/constitution.md`: `Minimal-code guidance SHALL NOT drop a contract row, test or guard.`
+then `/plugin install ponytail@ponytail`. The matcher keeps ponytail's rules out of the
+`sdlc-reviewer` agent. When ponytail is installed, `/sdlc:pr` reviews with its `ponytail-review` skill
+instead. Your main session still gets its rules, so add this rule to `sdlc/context/constitution.md`:
+`Minimal-code guidance SHALL NOT drop a test or a guard.`
 
 ## CLI
 
@@ -113,29 +87,32 @@ warnyin-sdlc init [--tool all|none|a,b]   scaffold + adapters + hooks (picker wh
 warnyin-sdlc update [--force]       refresh payload, guarded prune of stale files
                                     (--force needs a TTY, or WARNYIN_SDLC_FORCE=1)
 warnyin-sdlc changelog [--since X.Y.Z]  what a newer version changes — writes nothing
-warnyin-sdlc validate [id] [--strict]
-warnyin-sdlc status | observe [--json]
-warnyin-sdlc archive <id>           merge deltas into living specs + archive
-warnyin-sdlc artifact <id> <name>   stamp changes/<id>/artifact/<name> into change.md with its basis
-warnyin-sdlc overlap <id> [--json]  what a change overlaps on the other env branches in config.yaml
-                                    `overlapBranches` (local refs only, never fetched; always exit 0),
-                                    e.g. `overlapBranches: [origin/develop, origin/uat]`
-warnyin-sdlc skills [--json]        installed Claude skills/agents, for lens resolution
+warnyin-sdlc validate [--strict]    check rules, steering, harness and spec size
 warnyin-sdlc version | --version    print the installed framework version
 ```
 
 ## Commands (in your agent)
 
-`/sdlc:init` · `/sdlc:auto` · `/sdlc:autopilot` · `/sdlc:new` · `/sdlc:design` · `/sdlc:contract` · `/sdlc:build`
-· `/sdlc:verify` · `/sdlc:review` · `/sdlc:ship` · `/sdlc:observe` · `/sdlc:converge`
-· `/sdlc:steer` · `/sdlc:next` · `/sdlc:feedback`
+| Command | What it does |
+|---|---|
+| `/sdlc:pr` | one task, from request to a reviewed PR |
+| `/sdlc:init` | interview, then write the constitution and harness (once per project) |
+| `/sdlc:steer` | change the rules the agent always or sometimes loads |
+| `/sdlc:update` | see and apply a newer version |
+| `/sdlc:feedback` | report a bug or idea about this framework |
 
 Playbooks live in `sdlc/.playbook/` — behavior is defined once there; commands are thin pointers.
+
+## Upgrading from 0.x
+
+`npx @warnyin/sdlc@latest update` removes the old commands, agents, skills, playbooks and hooks. It keeps
+your specs, your change folders, your rules and every file you edited, and tells you which of your rules
+still name a removed command. Finish open changes first. [CHANGELOG.md](CHANGELOG.md) lists what went.
 
 ## Development
 
 Zero dependencies, Node ≥ 20. `npm test` runs the black-box suite (temp dirs, real CLI spawns).
-This repo self-hosts: its own development flows through `sdlc/changes/`. After cloning, run
+This repo uses its own framework. After cloning, run
 `npm run setup:dogfood` to regenerate the installer-owned mirrors (`sdlc/.playbook/`,
 `sdlc/.hooks/`, `.claude/`).
 

@@ -21,6 +21,7 @@ import { spawnSync } from 'node:child_process';
 const ROOT = process.cwd();
 const LEDGER = process.env.WARNYIN_SDLC_SHIPPED_HASHES || path.join(ROOT, 'bin', 'shipped-hashes.json');
 const { TOOLS } = await import(new URL('../../bin/cli.mjs', import.meta.url));
+const MARKER_FILES = ['.github/copilot-instructions.md', '.clinerules', 'GEMINI.md', 'AGENTS.md'];
 const ALL_TOOLS_FROM = '0.22.0';
 
 const sha = (s) => crypto.createHash('sha256').update(s.replace(/\r\n/g, '\n')).digest('hex');
@@ -65,6 +66,12 @@ function installedHashes(cliPath, tool, paths) {
       if (!fs.existsSync(file)) continue;
       if (!paths.has(rel)) paths.set(rel, new Set());
       paths.get(rel).add(sha(fs.readFileSync(file, 'utf8')));
+    }
+    // Files we share with the user carry our block, not a manifest entry. In a fresh project the
+    // whole file is that block, so its hash is what `update` compares a block with.
+    for (const rel of MARKER_FILES) {
+      const file = path.join(proj, rel);
+      if (fs.existsSync(file)) paths.set(rel, (paths.get(rel) ?? new Set()).add(sha(fs.readFileSync(file, 'utf8'))));
     }
     return true;
   } finally {

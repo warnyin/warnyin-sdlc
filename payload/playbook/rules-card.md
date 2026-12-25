@@ -1,26 +1,17 @@
 # sdlc rules card
-<!-- ≤40 lines · embedded verbatim in non-Claude tool adapters; Claude gets the same rules enforced by hooks. -->
+<!-- ≤25 lines · embedded in the rules file of every tool except Claude Code. -->
 
-- Work flows through `sdlc/changes/<id>/change.md`: new → [design] → contract → build → verify (fast) → [review] → verify (final) → ship.
-- NEVER edit `sdlc/specs/**` or `sdlc/changes/archive/**` by hand. Living specs change only
-  via a change's `## Delta:` section, merged by `npx @warnyin/sdlc archive <id>` at ship.
-- NEVER hand-edit `journal.ndjson` or `sdlc/.state/**` — they are machine-owned.
-- Write tests + evals (`contract/`) BEFORE code. No implementation while status is `new`.
-- An assumption that removes work ("already covered", "unchanged", "harmless") is a claim
-  about the code: run it and prove it, or record it `[UNVERIFIED]`.
-- A required command argument the human did not type is a question, never a guess from what
-  the session was just doing; the only default is the `Active change:` pointer, and only for an
-  sdlc command's change id.
-- Ambiguity in the work (a missing command argument is asked, never assumed): make the safest
-  assumption and record it under `## Assumptions`; use
-  `[NEEDS CLARIFICATION: q]` only for facts you cannot obtain — ask those in rounds ordered
-  by dependency, each with a recommended answer and, for a few concrete choices, 2–4 options
-  (through the tool's question picker when it has one); resolve all before contract.
-- Respect line caps written in each template comment; run `npx @warnyin/sdlc validate <id>`
-  before claiming any gate passed — a red validator means the gate did NOT pass.
-- Constitution edits go through /sdlc:steer only; always-loaded context ≤ 60 lines total.
-- Verify = a fast gate each fix round (scoped tests, live smoke, eval rubric) and the full
-  suite once, after review — confirmed with the human first; vibe changes skip it. Max 3 fix
-  rounds, then escalate to the human.
-- Hard-floor (security, payments, data-loss, irreversible): tier = deep, human approves ship.
-- Before editing an area, read any steering file whose `pathMatch` covers it.
+- Every task follows `sdlc/.playbook/pr.md`: plan → branch → build, tests and PR → review → report.
+- State the plan, assumptions and risks, then wait for the human's go before writing code. Push,
+  open a PR and comment only inside a plan the human approved. Never merge.
+- Read `sdlc/context/constitution.md` before you start; its rules are hard.
+- Before editing an area, read any `sdlc/context/steering/` file whose `pathMatch` covers it.
+- A behavior change carries its test, and its edit to `sdlc/specs/<capability>/spec.md`, in the
+  same PR.
+- An assumption that removes work ("already covered", "unchanged", "harmless") is a claim about the
+  code: run it and prove it, or say it is unverified.
+- A command argument the human did not type is a question, never a guess.
+- Run the `test command` from `sdlc/harness.md`; its exit code decides. Never weaken a test to pass.
+- Never cut input validation, data-loss handling, security or accessibility to make a diff smaller.
+- Constitution edits go through `sdlc/.playbook/steer.md`. Never hand-edit `sdlc/.state/**`.
+- `npx @warnyin/sdlc validate` must be green before you say the work is done.

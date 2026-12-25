@@ -9,8 +9,8 @@ import { parseManifest } from '../lib/manifest.mjs';
 
 
 // Contract: sdlc/changes/update-reclaim/contract/tests.md (rows 1-17, 13b and 21; rows 18-20 live in security-regressions).
-const P = 'sdlc/.hooks/journal.mjs';
-const Q = 'sdlc/.playbook/new.md';
+const P = 'sdlc/.hooks/guard-writes.mjs';
+const Q = 'sdlc/.playbook/pr.md';
 const X = 'console.log("journal from an older release");\n';
 const Y = 'console.log("journal edited by the user");\n';
 const RECLAIM_PREFIX = 'reclaimed (unmodified, shipped by an older version)';
@@ -28,7 +28,7 @@ function initProject(t) {
 }
 
 // What a fresh `init --tool claude` installs at P.
-function freshJournal(t) {
+function freshHook(t) {
   return fs.readFileSync(path.join(initProject(t), P), 'utf8');
 }
 
@@ -56,8 +56,8 @@ function readP(dir) {
   return fs.readFileSync(path.join(dir, P), 'utf8');
 }
 
-test('row 1: update reclaims an untouched journal.mjs that an older release shipped', (t) => {
-  const fresh = freshJournal(t);
+test('row 1: update reclaims an untouched guard-writes.mjs that an older release shipped', (t) => {
+  const fresh = freshHook(t);
   const dir = initProject(t);
   const env = writeLedger(t, { [P]: [sha(X)] });
   fs.writeFileSync(path.join(dir, P), X);
@@ -70,8 +70,8 @@ test('row 1: update reclaims an untouched journal.mjs that an older release ship
   assert.equal(readManifest(dir).get(P), sha(lf(fresh)), 'manifest records P with the current hash');
 });
 
-test('row 2: update reclaims a CRLF copy of an older release journal.mjs', (t) => {
-  const fresh = freshJournal(t);
+test('row 2: update reclaims a CRLF copy of an older release guard-writes.mjs', (t) => {
+  const fresh = freshHook(t);
   const dir = initProject(t);
   const env = writeLedger(t, { [P]: [sha(X)] });
   fs.writeFileSync(path.join(dir, P), X.replace(/\n/g, '\r\n'));
@@ -84,7 +84,7 @@ test('row 2: update reclaims a CRLF copy of an older release journal.mjs', (t) =
   assert.ok(res.stderr.includes(RECLAIM), `stderr has the reclaim line:\n${res.stderr}`);
 });
 
-test('row 3: update keeps a user-edited journal.mjs that no release shipped', (t) => {
+test('row 3: update keeps a user-edited guard-writes.mjs that no release shipped', (t) => {
   // Y matches nothing; X without its trailing newline differs from X by one byte.
   for (const edited of [Y, X.slice(0, -1)]) {
     const dir = initProject(t);
@@ -101,7 +101,7 @@ test('row 3: update keeps a user-edited journal.mjs that no release shipped', (t
   }
 });
 
-test('row 4: a second update after the reclaim reports nothing for journal.mjs', (t) => {
+test('row 4: a second update after the reclaim reports nothing for guard-writes.mjs', (t) => {
   const dir = initProject(t);
   const env = writeLedger(t, { [P]: [sha(X)] });
   fs.writeFileSync(path.join(dir, P), X);
@@ -138,7 +138,7 @@ test('row 5: a hash listed only under another path does not reclaim P', (t) => {
 });
 
 test('row 6: a manifest-tracked P with a matching hash is refreshed, not reclaimed', (t) => {
-  const fresh = freshJournal(t);
+  const fresh = freshHook(t);
   const dir = initProject(t);
   const env = writeLedger(t, { [P]: [sha(X)] });
   fs.writeFileSync(path.join(dir, P), X);
@@ -179,7 +179,7 @@ test('row 7: bin/shipped-hashes.json has the ledger shape and lists this version
   for (const v of released) assert.ok(ledger.versions.includes(v), `versions includes released ${v}`);
 });
 
-test('row 8: the ledger keeps real history for journal.mjs (0.19.0 and at least 2 hashes)', () => {
+test('row 8: the ledger keeps real history for guard-writes.mjs (0.19.0 and at least 2 hashes)', () => {
   const ledger = JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'bin', 'shipped-hashes.json'), 'utf8'));
   assert.ok(ledger.versions.includes('0.19.0'), 'versions includes 0.19.0');
   assert.ok(new Set(ledger.paths[P] ?? []).size >= 2, `${P} lists at least 2 distinct hashes`);
@@ -271,7 +271,7 @@ test('row 13b: a P under a linked sdlc/.hooks folder is never reclaimed and the 
   const dir = initProject(t);
   const env = writeLedger(t, { [P]: [sha(X)] });
   const outside = makeTempProject(t);
-  fs.writeFileSync(path.join(outside, 'journal.mjs'), X);
+  fs.writeFileSync(path.join(outside, 'guard-writes.mjs'), X);
   fs.rmSync(path.join(dir, 'sdlc/.hooks'), { recursive: true, force: true });
   try {
     fs.symlinkSync(outside, path.join(dir, 'sdlc/.hooks'), 'junction');
@@ -282,19 +282,22 @@ test('row 13b: a P under a linked sdlc/.hooks folder is never reclaimed and the 
   editManifest(dir, (m) => m.delete(P));
   const res = runCli(dir, ['update'], { env });
   assert.equal(res.status, 0, res.stderr);
-  assert.equal(fs.readFileSync(path.join(outside, 'journal.mjs'), 'utf8'), X, 'the outside file still holds X');
+  assert.equal(fs.readFileSync(path.join(outside, 'guard-writes.mjs'), 'utf8'), X, 'the outside file still holds X');
   assert.ok(!res.stderr.includes(RECLAIM_PREFIX), 'no reclaim line');
 });
 
-test('row 14: a ledger path the current payload does not ship is left alone', (t) => {
+test('row 14: a file only an older release shipped is removed without a manifest entry, an edited one is kept', (t) => {
   const dir = initProject(t);
   const gone = 'sdlc/.playbook/retired-stage.md';
+  const edited = 'sdlc/.playbook/retired-edited.md';
   fs.writeFileSync(path.join(dir, gone), X);
-  const env = writeLedger(t, { [gone]: [sha(X)] });
+  fs.writeFileSync(path.join(dir, edited), Y);
+  const env = writeLedger(t, { [gone]: [sha(X)], [edited]: [sha(X)] });
   const res = runCli(dir, ['update'], { env });
   assert.equal(res.status, 0, res.stderr);
-  assert.equal(fs.readFileSync(path.join(dir, gone), 'utf8'), X, 'untouched');
-  assert.ok(!res.stderr.includes(RECLAIM_PREFIX), 'no reclaim line');
+  assert.equal(fs.existsSync(path.join(dir, gone)), false, 'removed');
+  assert.equal(fs.readFileSync(path.join(dir, edited), 'utf8'), Y, 'an edit is the user\'s');
+  assert.ok(res.stderr.includes(`prune kept (modified): ${edited}`), res.stderr);
 });
 
 test('row 15: init never reclaims', (t) => {
@@ -309,7 +312,7 @@ test('row 15: init never reclaims', (t) => {
 });
 
 test('row 16: the issue workaround still works — a deleted P is written back, not reclaimed', (t) => {
-  const fresh = freshJournal(t);
+  const fresh = freshHook(t);
   const dir = initProject(t);
   const env = writeLedger(t, { [P]: [sha(X)] });
   fs.rmSync(path.join(dir, P));

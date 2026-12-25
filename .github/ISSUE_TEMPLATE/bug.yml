@@ -31,7 +31,7 @@ body:
       label: Steps
       placeholder: |
         1. npx @warnyin/sdlc init --tool claude
-        2. /sdlc:contract my-change
+        2. /sdlc:pr add rate limiting
     validations:
       required: true
   - type: input
@@ -61,9 +61,3 @@ body:
       label: Tool adapter
       description: The `tools:` value in sdlc/config.yaml.
       placeholder: claude
-  - type: input
-    id: stage
-    attributes:
-      label: Change stage
-      description: Active change id and status, if any — e.g. `add-2fa [deep/building]`.
-      placeholder: unknown

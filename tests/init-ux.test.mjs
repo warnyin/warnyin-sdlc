@@ -55,19 +55,17 @@ test('createStyle: disabled style is the identity function', () => {
 
 test('summarizeInstall: counts payload artifacts by kind', () => {
   const keys = [
-    '.claude/commands/sdlc/new.md',
-    '.claude/commands/sdlc/ship.md',
-    '.claude/skills/delta-spec-format/SKILL.md',
-    '.claude/agents/sdlc-builder.md',
+    '.claude/commands/sdlc/pr.md',
+    '.claude/commands/sdlc/steer.md',
+    '.claude/agents/sdlc-reviewer.md',
     'sdlc/.hooks/guard-writes.mjs',
     'sdlc/.hooks/lib/caps.mjs',
-    'sdlc/.playbook/new.md',
-    'sdlc/.playbook/templates/change-deep.md',
+    'sdlc/.playbook/pr.md',
+    'sdlc/.playbook/templates/spec.md',
     '.cursor/rules/sdlc.mdc',
   ];
   const s = summarizeInstall(keys, ['claude', 'cursor']);
   assert.equal(s.commands, 2);
-  assert.equal(s.skills, 1);
   assert.equal(s.agents, 1);
   assert.equal(s.hooks, 1, 'hook lib/ must not inflate the hook count');
   assert.equal(s.playbook, 1);
@@ -81,7 +79,7 @@ test('summarizeInstall: counts payload artifacts by kind', () => {
 test('startHints: gives a per-tool first command', () => {
   const claude = startHints(['claude']).join('\n');
   assert.match(claude, /\/sdlc:init/);
-  assert.match(claude, /\/sdlc:new/);
+  assert.match(claude, /\/sdlc:pr/);
   const cursor = startHints(['cursor']).join('\n');
   assert.doesNotMatch(cursor, /\/sdlc:init/, 'cursor has no slash commands');
   assert.match(cursor, /sdlc/);
@@ -211,7 +209,6 @@ test('init: prints a summary with counts and per-tool next steps', (t) => {
   const res = runCli(dir, ['init', '--tool', 'claude']);
   assert.match(res.stdout, /Setup Complete/i);
   assert.match(res.stdout, /commands/i);
-  assert.match(res.stdout, /skills/i);
   assert.match(res.stdout, /sdlc\/\.playbook/);
   assert.match(res.stdout, /Getting started/i);
   assert.match(res.stdout, /\/sdlc:init/);
@@ -247,7 +244,7 @@ test('update: a config predating the tools key still falls back to claude', (t) 
   fs.writeFileSync(configPath, stripped);
   const res = runCli(dir, ['update']);
   assert.equal(res.status, 0, res.stderr);
-  assert.ok(fs.existsSync(path.join(dir, '.claude/commands/sdlc/new.md')));
+  assert.ok(fs.existsSync(path.join(dir, '.claude/commands/sdlc/pr.md')));
 });
 
 test('init: rejects "all" combined with a named tool', (t) => {

@@ -85,9 +85,8 @@ answer with one token.
 - THEN the choice is not presented and nothing is updated: an unattended run is not consent
 
 #### Scenario: a change is mid-flight
-- WHEN the project has an active change past `new`
-- THEN the choice says so and recommends deferring, because the playbooks that change was
-  contracted against are among the files the update replaces
+- WHEN the branch has an open `/sdlc:pr` task or uncommitted changes under `sdlc/` or `.claude/`
+- THEN the choice says so and recommends deferring, without blocking the choice
 
 ### Requirement: The update is applied only on an explicit pick, and reports what it did
 The system SHALL run the installer's update only after the person picks it, and SHALL then

@@ -89,7 +89,7 @@ test('row 6: update keeps a read-only file it would refresh, warns once, and sti
   if (isRoot()) { t.skip('root may write a read-only file'); return; }
   const root = makeTempProject(t);
   assert.equal(runCli(root, ['init', '--tool', 'claude']).status, 0);
-  const rel = 'sdlc/.playbook/next.md';
+  const rel = 'sdlc/.playbook/steer.md';
   const file = path.join(root, rel);
   const manifestPath = path.join(root, 'sdlc/.state/manifest');
   // An older payload, recorded as ours: update's refresh branch would rewrite it.
@@ -100,7 +100,7 @@ test('row 6: update keeps a read-only file it would refresh, warns once, and sti
     .map((l) => (l.endsWith(`  ${rel}`) ? `${oldHash}  ${rel}` : l)).join('\n');
   fs.writeFileSync(manifestPath, manifest);
   // Another file, also older and ours, that update must still refresh after the refused one.
-  const other = 'sdlc/.playbook/verify.md';
+  const other = 'sdlc/.playbook/update.md';
   const otherOld = '# old verify\n';
   fs.writeFileSync(path.join(root, other), otherOld);
   const otherHash = crypto.createHash('sha256').update(otherOld).digest('hex');
@@ -110,7 +110,7 @@ test('row 6: update keeps a read-only file it would refresh, warns once, and sti
   withReadonly(file, 0o644, () => {
     const res = runCli(root, ['update']);
     assert.equal(res.status, 0, res.stderr + res.stdout);
-    assert.match(res.stdout + res.stderr, /kept \(not writable, not written\): sdlc\/\.playbook\/next\.md/);
+    assert.match(res.stdout + res.stderr, /kept \(not writable, not written\): sdlc\/\.playbook\/steer\.md/);
     assert.equal(fs.readFileSync(file, 'utf8'), old, 'the read-only file is untouched');
     assert.notEqual(fs.readFileSync(path.join(root, other), 'utf8'), otherOld, 'the run went on and refreshed the next file');
     const after = fs.readFileSync(manifestPath, 'utf8');
