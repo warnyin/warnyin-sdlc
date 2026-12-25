@@ -36,6 +36,18 @@ The system SHALL leave the merge to the human.
 - WHEN a round returns no findings
 - THEN the PR is reported and left open
 
+### Requirement: The flow works on GitHub and on GitLab
+The system SHALL pick the tool by the host of `origin`: `gh` when it is signed in there, else `glab` when it
+is, with a merge request in place of the pull request, else a reviewed local branch.
+
+#### Scenario: a self-managed GitLab
+- WHEN `origin` is on a company host where `glab` is signed in
+- THEN the change ends in a merge request there, with one thread per finding
+
+#### Scenario: no signed-in tool
+- WHEN neither tool is signed in for that host
+- THEN the plan says so and names the missing login, and nothing is pushed
+
 ### Requirement: Init offers the ponytail plugin and never requires it
 The system SHALL have `/sdlc:init` ask, in Claude Code only, whether to enable the third-party ponytail
 plugin, skipping the question when `.claude/settings.json` already names it. Only the answer `yes`, trimmed

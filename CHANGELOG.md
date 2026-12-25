@@ -7,8 +7,9 @@ reviewed pull request.
 
 - **One command does the work: `/sdlc:new <task | issue link | PR link>`**: plan and wait for your go →
   branch → build and open the PR → at most three review rounds by an agent that did not write the code →
-  report. Tests and the spec edit are part of the same PR. It never merges. Without GitHub the same flow
-  ends in a reviewed local branch. The name is not new, the behavior is: `/sdlc:new` used to open a
+  report. Tests and the spec edit are part of the same PR. It never merges. It uses
+  `gh` on GitHub and `glab` on GitLab (as a merge request); without either it ends in a reviewed local
+  branch. The name is not new, the behavior is: `/sdlc:new` used to open a
   change folder and stop.
 - **Removed commands**: `/sdlc:design`, `contract`, `build`, `verify`, `review`, `ship`, `auto`,
   `autopilot`, `groom`, `converge`, `next` and `observe`. `init`, `steer`, `update` and `feedback` stay.
