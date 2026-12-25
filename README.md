@@ -84,6 +84,28 @@ your `harness.md` and edit the rows. `update` never touches `harness.md`. To cha
 a command you type directly, edit `model:` in `.claude/commands/sdlc/<stage>.md`; `update` keeps
 your edit.
 
+### Optional: use it with ponytail
+
+[ponytail](https://github.com/DietrichGebert/ponytail) is a separate plugin that pushes the agent
+toward the smallest change that works. You do not need it: the build stage already climbs its own
+minimal-code ladder. `/sdlc:init` asks whether to enable it and sets it up only on a yes. To enable it
+later in a Claude Code project, merge this into `.claude/settings.json` (`update` keeps it):
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "ponytail": { "source": { "source": "github", "repo": "DietrichGebert/ponytail" } }
+  },
+  "enabledPlugins": { "ponytail@ponytail": true },
+  "env": { "PONYTAIL_SUBAGENT_MATCHER": "^sdlc-builder$" }
+}
+```
+
+If the plugin is not active in a new session, run `/plugin marketplace add DietrichGebert/ponytail`,
+then `/plugin install ponytail@ponytail`. The matcher keeps ponytail's rules out of the subagents
+that write contract tests and review. Your main session still gets them, so add this rule to
+`sdlc/context/constitution.md`: `Minimal-code guidance SHALL NOT drop a contract row, test or guard.`
+
 ## CLI
 
 ```
