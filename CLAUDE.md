@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 `@warnyin/sdlc` is a zero-dependency Node CLI that **installs an AI-SDLC framework into other
-projects**. Almost nothing here runs at "app" runtime — the deliverable is `payload/`, a tree of
+projects**: one flow, `/sdlc:pr`, from a task to a reviewed pull request. Almost nothing here runs at "app" runtime — the deliverable is `payload/`, a tree of
 markdown + hook scripts that `bin/cli.mjs` copies into a target project as `sdlc/`, `.claude/`,
 `.cursor/rules/`, etc. When editing, always ask *"is this the installer, or is this what gets
 installed?"*
@@ -19,10 +19,8 @@ node --test --test-name-pattern "prune"   # a single test by name
 npm run setup:dogfood                     # regenerate installer-owned mirrors (see Dogfooding)
 
 node bin/cli.mjs init --tool claude       # exercise the CLI (use a temp dir, not this repo)
-node bin/cli.mjs validate [id] [--strict] # structural validation; exit 1 = errors, 2 = setup error
-node bin/cli.mjs status|observe [--json]
+node bin/cli.mjs validate [--strict]      # structural validation; exit 1 = errors, 2 = setup error
 node bin/cli.mjs update [--force]         # refresh payload + guarded prune
-node bin/cli.mjs archive <id>             # merge deltas into living specs + archive
 ```
 
 CI (`.github/workflows/ci.yml`) runs `npm test` on Node 20/22/24 plus a **pack-verify** job that
@@ -40,8 +38,8 @@ zero-dep release tooling and is deliberately outside the tarball.
 
 ### Three layers
 
-1. **`bin/cli.mjs`** — installer + lifecycle mechanics. Owns ownership semantics, scaffolding,
-   adapter rendering, and `archive`. Its terminal presentation lives in sibling CLI-only modules:
+1. **`bin/cli.mjs`** — the installer. Owns ownership semantics, scaffolding, adapter
+   rendering, and the guarded prune in `update`. Its terminal presentation lives in sibling CLI-only modules:
    `bin/detect.mjs` (which tools a project already uses + where each adapter lands),
    `bin/ui.mjs` (colour gating, glyphs, post-install summary), `bin/multiselect.mjs` (the
    checkbox picker, written as a pure reducer plus a thin raw-mode loop so it is testable
@@ -50,8 +48,8 @@ zero-dep release tooling and is deliberately outside the tarball.
 2. **`lib/*.mjs`** — pure-ish logic shared by three consumers: the CLI, `scripts/validate.mjs`,
    and the *installed* hooks. `lib/` is copied verbatim into `sdlc/.hooks/lib/` at install time,
    so **every `lib/` module must import only `node:*`** and must not assume repo-relative paths.
-3. **`payload/`** — what lands in user projects: `playbook/` (stage doctrine), `templates/`
-   (artifact seeds), `adapters/` (per-tool rules files + Claude commands/skills/agents),
+3. **`payload/`** — what lands in user projects: `playbook/` (what each command does), `templates/`
+   (seeds), `adapters/` (per-tool rules files + Claude commands and the reviewer agent),
    `hooks/` (Claude Code hook scripts).
 
 ### Ownership model (the core installer invariant)
@@ -65,22 +63,21 @@ Windows checkouts don't churn.
 once and never manifested (user-owned from birth). `sdlc/.playbook/`, `sdlc/.hooks/`, and the
 `.claude/` adapter trees are manifested and refreshed by `update`.
 
+**`bin/shipped-hashes.json`** lists the hash of every file any release installed. It lets `update`
+reclaim, or delete, a file the manifest lost, and replace our unedited block inside `AGENTS.md` and
+the other shared files. The prune allowlist in `lib/manifest.mjs` keeps covering the paths of removed
+commands, agents and skills, or an upgrade would leave them behind.
+
 **Prune is guarded six ways** (`lib/manifest.mjs` + the loop in `cmdUpdate`): allowlisted path
-prefixes, structural path safety, no symlink in any segment, disk hash must match the manifest,
-realpath containment inside the project, and a 50-file blast cap requiring `--force`. Treat the
+prefixes, structural path safety, no symlink in any segment, disk hash must match the manifest
+or the ledger,
+realpath containment inside the project, and a 50-file blast cap, on files the
+ledger cannot account for, requiring `--force`. Treat the
 manifest as untrusted user-writable input — this is the data-loss surface in other people's repos.
 
 Claude hooks are merged into the user's `.claude/settings.json` by `lib/settings-merge.mjs`.
 Ownership marker is the substring `sdlc/.hooks/` in the hook command; entries without it are the
 user's and are never touched.
-
-### Delta specs
-
-`lib/delta.mjs` implements the spec grammar. **Parser keys are frozen English** (`ADDED`,
-`MODIFIED`, `REMOVED`, `WHEN`, `THEN`, frontmatter keys, statuses) even though prose may be
-localized. Requirement heading text is the identity key. `cmdArchive` is **all-or-nothing**: every
-merge is computed in phase 1, and any missing MODIFIED/REMOVED target aborts the whole ship before
-a single write; the archive destination is also checked before any mutation.
 
 ### Caps
 
@@ -100,8 +97,7 @@ Installed at `<project>/sdlc/.hooks/` with `lib/` as a sibling. Rules:
   this has regressed before (`tests/stdin-hang.test.mjs`).
 - **Symlink discipline**: `guard-writes.mjs` compares the *lexical* path claim against the
   *realpath*-resolved one and denies on divergence. A symlink must never weaken a write-lock.
-- Gates are TTL'd state in `sdlc/.state/phase.json`, opened only by `journal.mjs open-ship|open-steer`.
-
+- The constitution gate is TTL'd state in `sdlc/.state/phase.json`, opened by `gate.mjs open-steer`.
 - **Network**: only the update check reaches out — one GET per project per 24 h, made by
   `check-update.mjs`, a detached helper (not a registered hook) that `_update-notice.mjs` spawns
   with a minimal env. SessionStart never waits on it. Every test that runs SessionStart must
@@ -129,8 +125,9 @@ regressions (path traversal, symlink escapes, prune scope) have a dedicated file
 
 ## Dogfooding
 
-This repo runs its own framework: development flows through `sdlc/changes/`, and `sdlc/harness.md` +
-`sdlc/context/constitution.md` are the project's real config. The installer-owned mirrors
+This repo runs its own framework: work goes through `/sdlc:pr`, and `sdlc/harness.md` +
+`sdlc/context/constitution.md` are the project's real config. `sdlc/changes/archive/` is history from
+before 1.0.0. The installer-owned mirrors
 (`sdlc/.playbook/`, `sdlc/.hooks/`, `sdlc/.state/`, `.claude/`) are **gitignored** — after a fresh
 clone run `npm run setup:dogfood` to regenerate them, and re-run it after editing anything under
 `payload/` so the local `/sdlc:*` commands and hooks reflect your changes. An update notice in this repo

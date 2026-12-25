@@ -189,11 +189,10 @@ describe('update-from-the-notice', () => {
       'an unattended run is not ruled out from being offered the choice or updating');
   });
 
-  it('row 10: an active change past new is reported and deferring recommended', () => {
+  it('row 10: work in progress is reported and deferring recommended', () => {
     const text = oneLine(playbook());
-    assert.match(text, /active change/i, 'an in-flight change is not considered');
-    assert.match(text, /defer|not now|wait/i);
-    assert.match(text, /playbook/i, 'it does not say the contracted playbooks are what gets replaced');
+    assert.ok(text.includes('An update replaces `sdlc/.playbook/*`. When this branch has an open `/sdlc:pr` task or uncommitted changes under `sdlc/` or `.claude/`, say so as part of the choice and recommend deferring.'));
+    assert.ok(text.includes('run `/sdlc:steer` to fix those lines with the person, and never edit them without a yes.'));
   });
 
   it('row 11: the playbook and command install, are manifested, and rewrite no user-owned file', (t) => {

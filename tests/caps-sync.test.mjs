@@ -13,13 +13,6 @@ const TEMPLATE_CAPS = {
   'harness.md': CAPS.harness,
   'steering.md': CAPS.steeringFile,
   'spec.md': CAPS.spec,
-  'change-vibe.md': CAPS.change.vibe,
-  'change-standard.md': CAPS.change.standard,
-  'change-deep.md': CAPS.change.deep,
-  'contract-tests.md': CAPS.contractTests,
-  'contract-evals.md': CAPS.contractEvals,
-  'grill.md': CAPS.grill,
-  'runbook.md': CAPS.runbook,
 };
 
 test('every template quotes exactly the canonical cap from lib/caps.mjs', () => {
@@ -30,13 +23,6 @@ test('every template quotes exactly the canonical cap from lib/caps.mjs', () => 
     assert.ok(m, `${file}: missing cap:<n> annotation`);
     assert.equal(Number(m[1]), expected, `${file}: cap annotation ${m[1]} != caps.mjs ${expected}`);
   }
-});
-
-test('the lens catalog quotes exactly CAPS.lensCatalog', () => {
-  const text = fs.readFileSync(path.join(PKG_ROOT, 'payload', 'playbook', 'lenses.md'), 'utf8');
-  const m = text.match(/cap:(\d+)/);
-  assert.ok(m, 'lenses.md: missing cap:<n> annotation');
-  assert.equal(Number(m[1]), CAPS.lensCatalog);
 });
 
 test('constitution template also quotes the always-budget correctly', () => {

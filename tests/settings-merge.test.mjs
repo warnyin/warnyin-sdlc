@@ -51,7 +51,7 @@ test('init: writes hooks into .claude/settings.json without touching user keys',
   assert.equal(res.status, 0, res.stderr);
   const settings = JSON.parse(fs.readFileSync(path.join(dir, '.claude/settings.json'), 'utf8'));
   assert.equal(settings.model, 'opus');
-  assert.equal(settings.hooks.Stop.length, 2);
+  assert.deepEqual(settings.hooks.Stop, [{ hooks: [{ type: 'command', command: 'mine.sh' }] }]);
   assert.ok(settings.hooks.SessionStart[0].hooks[0].command.includes('inject-context.mjs'));
 });
 
@@ -63,4 +63,16 @@ test('init: aborts on corrupt settings.json instead of destroying it', (t) => {
   assert.equal(res.status, 1);
   assert.match(res.stderr, /not valid JSON/);
   assert.equal(fs.readFileSync(path.join(dir, '.claude/settings.json'), 'utf8'), '{ not json');
+});
+
+test('mergeHookSettings: strips our entries from events this version no longer uses', () => {
+  const old = (script) => ({ hooks: [{ type: 'command', command: `node "$CLAUDE_PROJECT_DIR/sdlc/.hooks/${script}"` }] });
+  const mine = { hooks: [{ type: 'command', command: 'mine.sh' }] };
+  const merged = mergeHookSettings({ hooks: {
+    Stop: [old('session-summary.mjs'), mine], PreCompact: [old('journal.mjs')], Notification: [], Odd: 'kept',
+  } });
+  assert.deepEqual(merged.hooks.Stop, [mine], 'the user entry stays');
+  assert.ok(!('PreCompact' in merged.hooks), 'an event that held only ours is dropped');
+  assert.deepEqual(merged.hooks.Notification, []);
+  assert.equal(merged.hooks.Odd, 'kept');
 });

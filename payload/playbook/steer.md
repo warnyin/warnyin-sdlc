@@ -1,21 +1,14 @@
-# /sdlc:steer — manage the static/dynamic boundary
+# /sdlc:steer — change the rules the agent loads
 
-The ONLY sanctioned way to edit always-loaded context.
+The only way to edit `sdlc/context/constitution.md`, which every session pays for.
 
-1. `node sdlc/.hooks/journal.mjs open-steer`
+1. `node sdlc/.hooks/gate.mjs open-steer`
 2. Apply the requested edits:
-   - New knowledge → a steering file with the LEAST resident inclusion mode that
-     works: `agent` > `manual` > `paths` > `always` (always needs justification).
-   - Constitution edits: SHALL/SHALL NOT lines only. If the always-budget
-     (60 lines) would overflow, something must be demoted or deleted first —
-     name the displaced line explicitly.
-3. Hygiene pass (do it every time, it is 30 seconds):
-   - `/sdlc:observe` data — steering never pointer-hit across the last N changes
-     → propose demote (`paths`→`manual`) or delete.
-   - Rules with no guard/journal evidence of ever mattering → propose expiry.
-   - Apply what the user agrees to (reductions may be applied without asking).
-4. `npx @warnyin/sdlc validate` — the always-budget check must be green.
-5. `node sdlc/.hooks/journal.mjs close`
-
-Learning direction is one-way by design: content flows from always → paths →
-manual → deleted as evidence accumulates. Getting leaner is the success metric.
+   - New knowledge → a steering file (`sdlc/.playbook/templates/steering.md`) with the least
+     resident mode that works: `agent` > `manual` > `paths` > `always` (always needs a reason).
+   - Constitution: SHALL / SHALL NOT lines only, 30 lines at most. When the always-loaded budget
+     (60 lines) would overflow, name the line that is demoted or deleted first.
+3. Offer to delete rules that no longer apply, and any line naming a removed command or step. Remove
+   what the human agrees to.
+4. `npx @warnyin/sdlc validate` — green, warnings about removed commands included.
+5. `node sdlc/.hooks/gate.mjs close`

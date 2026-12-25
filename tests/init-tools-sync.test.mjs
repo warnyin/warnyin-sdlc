@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeTempProject, runCli } from './helpers.mjs';
-import { parseManifest } from '../lib/manifest.mjs';
 
 // ========== Contract Row 1 ==========
 // Integration: given project inited with --tool claude, when init --tool kimi runs,

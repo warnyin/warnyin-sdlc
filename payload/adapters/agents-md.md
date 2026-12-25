@@ -1,8 +1,8 @@
 <!-- sdlc:start -->
-## Warnyin SDLC — spec-driven AI workflow
+## Warnyin SDLC — one task, one reviewed PR
 
-This project uses @warnyin/sdlc. Stage playbooks live in `sdlc/.playbook/`
-(start at `README.md`); read the playbook for the stage you are asked to run.
+This project uses @warnyin/sdlc. Playbooks live in `sdlc/.playbook/` (start at `README.md`);
+follow `pr.md` for every task.
 
 {{RULES_CARD}}
 <!-- sdlc:end -->

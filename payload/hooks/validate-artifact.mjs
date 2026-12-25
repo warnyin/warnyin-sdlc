@@ -4,18 +4,17 @@
 //      to the model as additionalContext (fix drift the moment it happens);
 //  (b) a source-file write matching a steering pathMatch → emit a POINTER to
 //      that steering file, once per session (a pointer, never the content —
-//      dynamic context loading at near-zero cost). Hits are journaled so the
-//      learner can expire steering that never fires.
+//      dynamic context loading at near-zero cost).
 
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { resolveRoots, readStdinJson, activeChange, appendJournal, toPosixRel } from './_shared.mjs';
+import { resolveRoots, readStdinJson, toPosixRel } from './_shared.mjs';
 import { parseFrontmatter } from './lib/frontmatter.mjs';
 import { matchGlob } from './lib/glob.mjs';
-import { validateChange, validateContext, formatIssues } from './lib/validate.mjs';
-import { isSafeSessionId, pickSessionId } from './lib/active.mjs';
-import { escapeEntry } from './lib/relations.mjs';
+import { validateContext, formatIssues } from './lib/validate.mjs';
+import { escapeEntry, isSafeSegment } from './lib/text.mjs';
+import { pathIsContained } from './lib/safe-path.mjs';
 
 const { sdlcRoot, projectRoot } = resolveRoots(import.meta.url);
 
@@ -26,21 +25,9 @@ function respond(context) {
 }
 
 function validateSdlcWrite(rel) {
-  let issues = [];
-  const changeMatch = rel.match(/^sdlc\/changes\/([^/]+)\//);
-  if (changeMatch && changeMatch[1] !== 'archive') {
-    issues = validateChange(path.join(sdlcRoot, 'changes', changeMatch[1]), {
-      specsDir: path.join(sdlcRoot, 'specs'),
-      sdlcRoot,
-      // Artifact warnings cost context on every write; `validate` reports them.
-      artifacts: false,
-    });
-  } else if (rel.startsWith('sdlc/context/') || rel === 'sdlc/harness.md') {
-    issues = validateContext(sdlcRoot);
-  }
-  if (issues.length) {
-    respond(`[sdlc validate]\n${formatIssues(issues)}\nFix errors before moving to the next stage.`);
-  }
+  if (!/^sdlc\/(context|specs)\/|^sdlc\/harness\.md$/.test(rel)) return;
+  const issues = validateContext(sdlcRoot);
+  if (issues.length) respond(`[sdlc validate]\n${formatIssues(issues)}\nFix errors before you go on.`);
 }
 
 function steeringPointer(rel, sessionId) {
@@ -49,7 +36,7 @@ function steeringPointer(rel, sessionId) {
 
   // Refused, not stripped: stripping aliases `a/b` onto `ab` and would hand one session's
   // seen-steering list to another. Same single-safe-segment rule as the active pointers.
-  const safeSession = isSafeSessionId(sessionId) ? sessionId : 'nosession';
+  const safeSession = isSafeSegment(sessionId) ? sessionId : 'nosession';
   const seenPath = path.join(sdlcRoot, '.state', `pointers-${safeSession}.json`);
   let seen = [];
   try { seen = JSON.parse(fs.readFileSync(seenPath, 'utf8')); } catch { /* first hit */ }
@@ -59,16 +46,17 @@ function steeringPointer(rel, sessionId) {
     const { data } = parseFrontmatter(fs.readFileSync(path.join(steeringDir, f), 'utf8'));
     if (data.inclusion !== 'paths' || !Array.isArray(data.pathMatch)) continue;
     if (!matchGlob(rel, data.pathMatch)) continue;
-    appendJournal(sdlcRoot, activeChange(sdlcRoot, sessionId), { event: 'pointer', steering: f, file: rel });
     if (!seen.includes(f)) hits.push(f);
   }
   if (!hits.length) return;
 
-  fs.mkdirSync(path.dirname(seenPath), { recursive: true });
-  fs.writeFileSync(seenPath, JSON.stringify([...seen, ...hits]));
+  if (pathIsContained(sdlcRoot, seenPath)) {
+    fs.mkdirSync(path.dirname(seenPath), { recursive: true });
+    fs.writeFileSync(seenPath, JSON.stringify([...seen, ...hits]));
+  }
   respond(
     'Steering applies to this area — read before editing further: '
-    + hits.map((f) => `sdlc/context/steering/${escapeEntry(f, Infinity)}`).join(', '),
+    + hits.map((f) => `sdlc/context/steering/${escapeEntry(f)}`).join(', '),
   );
 }
 
@@ -80,7 +68,7 @@ async function main() {
   const rel = toPosixRel(projectRoot, path.resolve(projectRoot, filePath));
   if (!rel) return;
 
-  const sessionId = pickSessionId(input?.session_id, process.env.CLAUDE_CODE_SESSION_ID);
+  const sessionId = input?.session_id || process.env.CLAUDE_CODE_SESSION_ID;
   if (rel.startsWith('sdlc/')) validateSdlcWrite(rel);
   else steeringPointer(rel, sessionId);
 }

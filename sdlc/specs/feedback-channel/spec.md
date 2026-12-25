@@ -8,7 +8,7 @@ their session, without leaking their project's private data into a public tracke
 
 ### Requirement: Feedback command ships with the Claude adapter
 The system SHALL install a `/sdlc:feedback` command and its playbook alongside the
-other stage commands whenever the Claude adapter is installed or refreshed.
+other commands whenever the Claude adapter is installed or refreshed.
 
 #### Scenario: fresh install
 - WHEN a project runs init with the Claude adapter
@@ -19,17 +19,17 @@ other stage commands whenever the Claude adapter is installed or refreshed.
 - THEN the feedback command and playbook are added without touching user-owned files
 
 ### Requirement: The report carries session context automatically
-The system SHALL collect the framework version, Node version, operating system,
-active tool adapter, and the active change id with its status, and SHALL substitute
+The system SHALL collect the framework version, Node version, operating system and active
+tool adapter, and SHALL substitute
 `unknown` for any value it cannot read rather than failing.
 
 #### Scenario: context available
 - WHEN the human runs the feedback command inside an installed project
-- THEN the draft contains an environment block with all five values filled in
+- THEN the draft contains an environment block with all four values filled in
 
 #### Scenario: context unreadable
-- WHEN no change is active and the version cannot be determined
-- THEN the draft still renders with those fields marked `unknown` and submission continues
+- WHEN the version cannot be determined
+- THEN the draft still renders with that field marked `unknown` and submission continues
 
 ### Requirement: The draft is redacted before the human ever sees it
 The system SHALL rewrite absolute filesystem paths as project-relative paths, SHALL

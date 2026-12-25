@@ -7,8 +7,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { liveJournalPath, globalJournalPath, appendEvent } from './lib/journal.mjs';
-import { resolveActive } from './lib/active.mjs';
 import { pathIsContained } from './lib/safe-path.mjs';
 
 export function resolveRoots(importMetaUrl) {
@@ -92,7 +90,7 @@ export function lexicalPosixRel(projectRoot, absPath) {
   return null;
 }
 
-// Gate state written by `journal.mjs open-<phase>` — {phase, change?, expires}.
+// Gate state written by `gate.mjs open-steer` — {phase, expires}.
 export function readPhase(sdlcRoot) {
   try {
     const raw = fs.readFileSync(path.join(sdlcRoot, '.state', 'phase.json'), 'utf8');
@@ -106,6 +104,7 @@ export function readPhase(sdlcRoot) {
 
 export function writePhase(sdlcRoot, phase, ttlMinutes = 30) {
   const stateDir = path.join(sdlcRoot, '.state');
+  if (!pathIsContained(sdlcRoot, path.join(stateDir, 'phase.json'))) throw new Error('sdlc/.state has a symlink in its path');
   fs.mkdirSync(stateDir, { recursive: true });
   const payload = { ...phase, expires: new Date(Date.now() + ttlMinutes * 60_000).toISOString() };
   fs.writeFileSync(path.join(stateDir, 'phase.json'), JSON.stringify(payload));
@@ -114,30 +113,4 @@ export function writePhase(sdlcRoot, phase, ttlMinutes = 30) {
 
 export function clearPhase(sdlcRoot) {
   fs.rmSync(path.join(sdlcRoot, '.state', 'phase.json'), { force: true });
-}
-
-// Active change: session pointer, then project pointer, then the most recently
-// modified changes/*/change.md — resolution lives in lib/active.mjs so the CLI's
-// `status` answers the same question the hooks do. Callers still get just the id
-// (the `recent` fallback still attributes hook events, it just isn't reported as
-// confirmed by `status`).
-export function activeChange(sdlcRoot, sessionId = null) {
-  return resolveActive(sdlcRoot, { sessionId })?.change ?? null;
-}
-
-// Journal: per-change ndjson when a change is active, else a global one — both under
-// .state/, which is gitignored, so a session never dirties a version-controlled file
-// just by running. Hook-written only — agents never hand-edit.
-//
-// Attribution does not depend on the change folder existing: a stale active pointer
-// still records the event under that id rather than silently reattributing it.
-export function appendJournal(sdlcRoot, change, event) {
-  try {
-    // Guarded at the TARGET, not at `.state`: an ancestor check passes while `.state/journal`
-    // is itself a link, and the append then follows it out of the project. An event is not
-    // worth writing outside the project someone handed us; dropping it is.
-    const target = (change && liveJournalPath(sdlcRoot, change)) || globalJournalPath(sdlcRoot);
-    if (!target || !pathIsContained(sdlcRoot, target)) return;
-    appendEvent(target, { ts: new Date().toISOString(), ...event });
-  } catch { /* fail open */ }
 }

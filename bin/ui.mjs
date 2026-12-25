@@ -45,12 +45,10 @@ export function summarizeInstall(manifestKeys, tools) {
   const hookFiles = under(keys, 'sdlc/.hooks/').filter((k) => !k.startsWith('sdlc/.hooks/lib/'));
   const templates = under(keys, 'sdlc/.playbook/templates/');
   const playbook = under(keys, 'sdlc/.playbook/').filter((k) => !k.startsWith('sdlc/.playbook/templates/'));
-  const skillDirs = new Set(under(keys, '.claude/skills/').map((k) => k.split('/')[2]));
   const kimiSkills = under(keys, '.kimi-code/skills/').filter((k) => k.endsWith('/SKILL.md'));
 
   return Object.freeze({
     commands: under(keys, '.claude/commands/').length,
-    skills: skillDirs.size,
     agents: under(keys, '.claude/agents/').length,
     kimiSkills: kimiSkills.length,
     hooks: hookFiles.length,
@@ -66,14 +64,14 @@ export function startHints(tools) {
   const hints = [];
   if (tools.includes('claude')) {
     hints.push('Run /sdlc:init in Claude Code — it writes your constitution and harness');
-    hints.push('Then start your first change: /sdlc:new "your idea"');
+    hints.push('Then give it a task: /sdlc:pr "what you want"');
   }
   const rest = tools.filter((t) => t !== 'claude');
   for (const tool of rest) {
-    hints.push(`Open ${toolName(tool)} and ask it to follow sdlc/.playbook/init.md, then sdlc/.playbook/new.md`);
+    hints.push(`Open ${toolName(tool)} and ask it to follow sdlc/.playbook/init.md, then sdlc/.playbook/pr.md`);
   }
   if (!hints.length) {
-    hints.push('Read sdlc/.playbook/README.md — the stage doctrine is tool-independent');
+    hints.push('Read sdlc/.playbook/README.md — the flow is tool-independent');
     hints.push('Add an agent tool any time: npx @warnyin/sdlc update --tool claude');
   }
   return hints;

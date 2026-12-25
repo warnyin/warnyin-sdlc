@@ -1,8 +1,7 @@
 # Spec: cli-surface
 
 ## Purpose
-What the `warnyin-sdlc` executable itself answers for, beyond installing and moving
-changes through stages.
+What the `warnyin-sdlc` executable itself answers for, beyond installing.
 
 ## Requirements
 
@@ -83,30 +82,25 @@ documented environment override is set, so an agent cannot cross the blast cap o
 - WHEN that same run sets the documented override
 - THEN it proceeds, so a script that always intended to force still can
 
-### Requirement: Status gives each change one progress figure
-The system SHALL give every open change in `status` a progress figure computed from its status and
-its ticked tasks by the formula in this change's Assumptions, printed as ` · tasks <done>/<total> ·
-<p>%` after the title (` · <p>%` alone when there are no tasks, nothing when there is no figure), and
-in `status --json` as `progress: { done, total, percent }` (`percent: null` when there is no figure).
+### Requirement: Project text is printed escaped
+The system SHALL print every file name and every line read from a project through `escapeEntry` in
+`update`, `validate`, every CLI refusal and the steering pointer.
 
-#### Scenario: a change part way through its tasks
-- WHEN a standard change is `building` with 2 of 4 tasks ticked
-- THEN its status line shows `· tasks 2/4 · 50%` and its JSON `progress` is `{ done: 2, total: 4, percent: 50 }`
+#### Scenario: a file name with C1 and bidi characters
+- WHEN a steering file's name holds U+009B and U+202E and it breaks a cap
+- THEN `validate` prints the name with both characters as visible escapes
 
-#### Scenario: checkboxes outside the Tasks sections
-- WHEN Assumptions or a fenced block inside Tasks holds `- [x]` lines
-- THEN they are not counted
+### Requirement: A removed command says where it went
+The system SHALL exit 1 on a CLI command removed in 1.0.0 and name the last version that has it.
 
-#### Scenario: a change with no figure
-- WHEN a change folder has no change.md, or its status is not one of the five
-- THEN its status line carries no figure and its JSON `progress.percent` is `null`
+#### Scenario: archive after the upgrade
+- WHEN `archive x` runs
+- THEN it fails and names `npx @warnyin/sdlc@0.33.1 archive`
 
-### Requirement: Change ids and change-file text are printed escaped
-The system SHALL print every change id, and every title, tier, status and requirement name read from
-a change file, through `escapeEntry` in `status`, `archive`, `validate`, `observe`, every CLI
-refusal, the hook `journal.mjs`, the session summary, the `Active change:` context line and the
-steering pointer; `--json` keeps its id and value fields unchanged.
+### Requirement: Rules that name a removed command are reported
+The system SHALL warn, in `validate` and `update`, for each line of the constitution, the harness or a
+steering file that names a command removed in 1.0.0, with the file and line, and SHALL NOT edit it.
 
-#### Scenario: a folder name with C1 and bidi characters
-- WHEN an open change's folder name holds U+009B and U+202E
-- THEN no line those commands print holds either character raw, and `status --json` still holds the raw id
+#### Scenario: a constitution written for 0.x
+- WHEN its line 9 names `/sdlc:ship`
+- THEN a warning names `context/constitution.md` and line 9, and the file is unchanged

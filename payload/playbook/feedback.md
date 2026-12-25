@@ -7,7 +7,6 @@ project's own tracker — say so and stop.
 1. Collect context in one shot; never interrogate the human for it:
    - version: `npx @warnyin/sdlc version` · node: `node --version` · OS and arch
    - tool adapter: `tools:` in `sdlc/config.yaml`
-   - active change id + status: `npx @warnyin/sdlc status --json`
    Any field you cannot read is `unknown` — continue, and never guess a value.
 2. If the invocation carried no description, ask once, in one message: what you
    did, what you expected, what happened instead.
@@ -23,7 +22,7 @@ project's own tracker — say so and stop.
    - token-, key-, password- and connection-string-shaped values → `<redacted>`,
      and tell the human which values you removed
    - never copy the contents of `sdlc/context/constitution.md`, steering files,
-     `.env` files, credential files, journals, or diffs into the report
+     `.env` files, credential files, or diffs into the report
    - this is a rule list, not a guarantee: the human reading the draft is the
      real control, so never claim the report has been fully scrubbed
 5. Show the full draft — destination repo, title, labels, complete body — and ask
@@ -59,11 +58,11 @@ Body shape (keep it this short — a maintainer triages it in one screen):
 <one line>
 
 ### Steps
-1. <command or stage>
+1. <command>
 
 ### Environment
-sdlc <version> · node <version> · <os> · adapter <tool> · change <id> [<status>]
+sdlc <version> · node <version> · <os> · adapter <tool>
 ```
 
 Labels: `bug` for something broken, `enhancement` for an idea or a request.
-Nothing else is attached — no logs, no journal, no diff.
+Nothing else is attached — no logs, no diff.

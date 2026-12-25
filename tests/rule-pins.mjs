@@ -1,6 +1,6 @@
 // Shared helper for rule pins: a payload rule is asserted as one EXACT sentence, whitespace
 // collapsed, inside a non-empty anchor, bounded on both sides. Not a test file (no `.test.` in the
-// name). Used by the *-rules and gate test files; see tests/gate-rules-second-pass.test.mjs.
+// name).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,21 +15,6 @@ export const payload = (...rel) => fs.readFileSync(path.join(payloadDir, ...rel)
 export function nonEmpty(s, what) {
   assert.ok(typeof s === 'string' && s.trim().length > 0, `anchor missing or empty: ${what}`);
   return s;
-}
-
-// Body of an agent or skill file: everything after its leading `---` frontmatter block.
-export function body(text, what) {
-  assert.match(text, /^---\r?\n[\s\S]*?\r?\n---\r?\n/, `${what} must open with frontmatter`);
-  return nonEmpty(text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, ''), `${what} body after frontmatter`);
-}
-
-// A `## Heading` section runs to the next `## ` line or the end of the file.
-export function section(text, heading) {
-  const lines = text.split(/\r?\n/);
-  const start = lines.findIndex((l) => l.startsWith(`## ${heading}`));
-  if (start === -1) return '';
-  const rel = lines.slice(start + 1).findIndex((l) => l.startsWith('## '));
-  return lines.slice(start, rel === -1 ? undefined : start + 1 + rel).join('\n');
 }
 
 // A numbered step runs from its "N. " line to the next top-level step line — wrapped lines included.
@@ -100,29 +85,4 @@ export function assertRule(anchor, rule, where) {
   assert.fail(found
     ? `${where} carries "${rule}" only after a word that can change its meaning; it must start a clause`
     : `${where} must state verbatim: "${rule}"`);
-}
-
-// The literal must not appear in the anchor (old or contradicting wording).
-export function assertAbsent(anchor, literal, where, why) {
-  const text = oneLine(nonEmpty(anchor, where));
-  assert.ok(!text.includes(oneLine(literal)), `${where} must not contain "${literal}" — ${why}`);
-}
-
-// Every .md under payload/, recursively, as payload-relative posix paths (e.g. `playbook/verify.md`).
-function payloadMarkdown(dir = payloadDir, out = []) {
-  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, ent.name);
-    if (ent.isDirectory()) payloadMarkdown(p, out);
-    else if (ent.name.endsWith('.md')) out.push(p);
-  }
-  return out;
-}
-
-// Sorted payload-relative posix paths of every payload .md whose collapsed text includes the sentence.
-export function payloadFilesWith(sentence) {
-  const want = oneLine(sentence);
-  return payloadMarkdown()
-    .filter((f) => oneLine(fs.readFileSync(f, 'utf8')).includes(want))
-    .map((f) => path.relative(payloadDir, f).split(path.sep).join('/'))
-    .sort();
 }

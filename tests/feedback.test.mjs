@@ -54,8 +54,7 @@ test('feedback: the stub stays thin and points at a playbook that ships', () => 
 // row 4
 test('feedback: the playbook names every context field it must collect', () => {
   const t = playbook();
-  for (const re of [/version/i, /node/i, /\bOS\b|operating system/i, /tool|adapter/i,
-    /change id|active change/i, /status|stage/i]) {
+  for (const re of [/version/i, /node/i, /\bOS\b|operating system/i, /tool|adapter/i]) {
     assert.match(t, re, `context field ${re}`);
   }
 });
@@ -130,7 +129,7 @@ test('feedback: the repo issue forms ask for the same environment fields', () =>
   const dir = path.join(PKG_ROOT, '.github/ISSUE_TEMPLATE');
   const bug = fs.readFileSync(path.join(dir, 'bug.yml'), 'utf8');
   const feature = fs.readFileSync(path.join(dir, 'feature.yml'), 'utf8');
-  for (const re of [/version/i, /node/i, /\bOS\b|operating system/i, /tool|adapter/i, /stage|change/i]) {
+  for (const re of [/version/i, /node/i, /\bOS\b|operating system/i, /tool|adapter/i]) {
     assert.match(bug, re, `bug form field ${re}`);
   }
   assert.match(feature, /version/i, 'feature form asks for version too');

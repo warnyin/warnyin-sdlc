@@ -1,12 +1,35 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (2026-12-26)
 
+**Breaking.** The staged pipeline is gone. Every task, of any size, now takes one flow that ends in a
+reviewed pull request.
+
+- **One command does the work: `/sdlc:pr <task | issue link | PR link>`**: plan and wait for your go →
+  branch → build and open the PR → at most three review rounds by an agent that did not write the code →
+  report. Tests and the spec edit are part of the same PR. It never merges. Without GitHub the same flow
+  ends in a reviewed local branch.
+- **Removed commands**: `/sdlc:new`, `design`, `contract`, `build`, `verify`, `review`, `ship`, `auto`,
+  `autopilot`, `groom`, `converge`, `next` and `observe`. `init`, `steer`, `update` and `feedback` stay.
+  Also removed: the CLI's `status`, `observe`, `archive`, `artifact`, `overlap` and `skills`, nine agents
+  (one, `sdlc-reviewer`, replaces them), three skills, tiers, contracts, journals and cost reports.
+- **`update` removes the old version's files**: commands, agents, skills, playbooks and hook scripts that a
+  release shipped and nobody edited are deleted, with no `--force` and even in a clone that has no
+  manifest. The `Stop` and `PreCompact` hooks leave `.claude/settings.json`, and our block in `AGENTS.md`,
+  `GEMINI.md`, `.clinerules` and `.github/copilot-instructions.md` is replaced when it is unedited.
+- **What `update` keeps**: every file you edited, `sdlc/specs/`, `sdlc/changes/`, `sdlc/evals/`, your
+  constitution, harness and steering. It prints a warning, with file and line, where your rules still name
+  a removed command; `/sdlc:steer` fixes those with you.
+- **Living specs are no longer write-locked**: they are edited in the pull request and reviewed there. The
+  constitution lock and the `sdlc/.state/` lock stay.
 - **`/sdlc:init` offers the ponytail plugin**: in Claude Code the interview asks once whether to enable
-  [ponytail](https://github.com/DietrichGebert/ponytail), a third-party plugin that pushes for smaller diffs. It is
-  optional, and anything but a yes writes nothing. A yes enables it in `.claude/settings.json`, scoped to
-  `sdlc-builder` so its rules stay out of the contract and review subagents. Already ran `/sdlc:init`? The README
-  section "Optional: use it with ponytail" has the settings.
+  [ponytail](https://github.com/DietrichGebert/ponytail), a third-party plugin that pushes for smaller
+  diffs. It is optional, and anything but a yes writes nothing. With it, `/sdlc:pr` reviews with ponytail's
+  own review skill.
+
+**Before you update**: finish open changes, or merge a finished one later with
+`npx @warnyin/sdlc@0.33.1 archive <id>`. A script or CI job that calls a removed CLI command must drop it.
+Restart the agent session after the update, so it loads the new commands and hooks.
 
 ## 0.33.1 (2026-12-12)
 

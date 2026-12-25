@@ -10,26 +10,13 @@ import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseFrontmatter } from '../lib/frontmatter.mjs';
-import { parseDelta, mergeDelta } from '../lib/delta.mjs';
 import { parseConfig } from '../lib/config.mjs';
 import { mergeHookSettings } from '../lib/settings-merge.mjs';
-import { buildReport, renderReport } from '../lib/observe.mjs';
 import { parseManifest, renderManifest, computeStale, containedIn, hasSymlinkSegment, PRUNE_BLAST_CAP } from '../lib/manifest.mjs';
-import { validateAll, formatIssues, listChangeDirs } from '../lib/validate.mjs';
-import {
-  readChangeJournal, liveJournalPath, sealedJournalPath, serializeJournal, appendEvent,
-  isSafeChangeId,
-} from '../lib/journal.mjs';
-import { resolveActive, clearPointersFor } from '../lib/active.mjs';
-import { resolveChangeFile } from '../lib/change-file.mjs';
-import { countEffectiveLines, capForChange } from '../lib/caps.mjs';
-import { progressOf, progressSuffix } from '../lib/progress.mjs';
-import { artifactNameError, artifactBasis, artifactFileState, hasBasisSections, readArtifacts, stampArtifacts } from '../lib/artifacts.mjs';
-import { writeFileContained, isRealPathInside, pathIsContained, hasEntry } from '../lib/safe-path.mjs';
-import { analyze, shipImpact, renderShipImpact, escapeEntry } from '../lib/relations.mjs';
-import { scanInventory, renderInventory } from '../lib/skills.mjs';
+import { validateContext, formatIssues } from '../lib/validate.mjs';
+import { writeFileContained, pathIsContained } from '../lib/safe-path.mjs';
+import { escapeEntry } from '../lib/text.mjs';
 import { detectTools, toolName } from './detect.mjs';
-import { overlapConfig, overlapReport } from './git-refs.mjs';
 import { colorEnabled, createStyle, symbolsFor, summarizeInstall, startHints } from './ui.mjs';
 import { multiSelect } from './multiselect.mjs';
 import { sliceChangelog } from './changelog.mjs';
@@ -38,13 +25,12 @@ import { parseVersion, compareVersions } from '../lib/version.mjs';
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PAYLOAD = path.join(PKG_ROOT, 'payload');
 const MARKER = '<!-- sdlc:start -->';
+const MARKER_END = '<!-- sdlc:end -->';
 const OWN_PACKAGE_NAME = '@warnyin/sdlc';
 
 export const TOOLS = Object.freeze([
   'claude', 'cursor', 'windsurf', 'copilot', 'cline', 'gemini', 'agents-md', 'kimi',
 ]);
-
-const TEXT_EXT = new Set(['.md', '.mdc', '.mjs', '.json', '.yaml', '.yml', '.txt']);
 
 // ---------- small pure helpers ----------
 
@@ -61,7 +47,7 @@ export function sha256(content) {
 }
 
 export function parseArgs(argv) {
-  const args = { _: [], tool: null, toolProvided: false, strict: false, force: false, json: false, help: false, version: false, since: null, all: false };
+  const args = { _: [], tool: null, toolProvided: false, strict: false, force: false, help: false, version: false, since: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--tool' || a === '--tools') {
@@ -71,8 +57,6 @@ export function parseArgs(argv) {
     else if (a === '--since') args.since = (argv[++i] ?? '').trim() || null;
     else if (a === '--strict') args.strict = true;
     else if (a === '--force') args.force = true;
-    else if (a === '--json') args.json = true;
-    else if (a === '--all') args.all = true;
     else if (a === '--help' || a === '-h') args.help = true;
     else if (a === '--version' || a === '-v') args.version = true;
     else if (a.startsWith('--')) console.warn(`unknown flag ${a} (ignored)`);
@@ -85,25 +69,10 @@ export function parseArgs(argv) {
 // install mode: missing → write · byte-equal → claim · different → user's, keep.
 // update mode:  additionally, disk == old manifest hash (ours, unmodified) → refresh.
 
-// archive's writes: text normalized to `\n`, and contained like every installer write. Its
-// preflight has already refused a path outside the project, so a refusal here is a race.
-function writeFileNormalized(projectRoot, dest, content) {
-  const ext = path.extname(dest);
-  const out = TEXT_EXT.has(ext) ? normalizeEol(content) : content;
-  const why = writeInProject(projectRoot, dest, out);
-  if (why === 'symlink in path') throw new Error(outsideProject(projectRoot, dest, 'not written'));
-  if (why) throw new Error(`${toPosix(path.relative(projectRoot, dest))} is ${why} — not written`);
-  return out;
-}
-
-function outsideProject(projectRoot, p, outcome) {
-  return `${toPosix(path.relative(projectRoot, p))} has a symlink in its path (archive writes only through real folders, as init and update do) — ${outcome}`;
-}
-
-// What a command prints from a change folder or file: every line through escapeEntry, so a
-// folder name or a line of change.md cannot repaint the terminal or reorder what it says.
+// Text quoted from a project, printed line by line through escapeEntry, so a file name cannot
+// repaint the terminal or reorder what it says.
 function shownLines(text) {
-  return String(text).split('\n').map((line) => escapeEntry(line, Infinity)).join('\n');
+  return String(text).split('\n').map((line) => escapeEntry(line)).join('\n');
 }
 
 // Every installer write into a project goes through here. The project is not ours: git carries
@@ -303,8 +272,8 @@ export function renderKimiSkill(stage, description, playbook, hint = '') {
     '---',
     `name: sdlc-${stage}`,
     `description: ${yamlQuote(description)}`,
-    // A stage runs because a person asked for it — `ship` merges specs and archives, so the
-    // model must not be able to fire one on its own. Mirrors a Claude slash command.
+    // A stage runs because a person asked for it — `pr` pushes and opens a pull request, so
+    // the model must not be able to fire one on its own. Mirrors a Claude slash command.
     'disableModelInvocation: true',
     '---',
     `Read \`${playbook}\` and execute it now. Arguments: $ARGUMENTS`,
@@ -313,28 +282,35 @@ export function renderKimiSkill(stage, description, playbook, hint = '') {
   return lines.join('\n') + '\n';
 }
 
-// Marker adapters live inside user-owned files: append once, never rewrite.
-function appendWithMarker(projectRoot, destRel, content, ctx) {
+// Marker adapters live inside user-owned files: our block is appended once, and `update` replaces
+// it only when it is byte for byte what a release wrote. Everything outside the markers, and a
+// block somebody edited, is the user's.
+function installMarkerBlock(projectRoot, destRel, content, ctx) {
   const dest = path.join(projectRoot, destRel);
-  if (!pathIsContained(projectRoot, dest)) {
-    ctx?.warnings.push(LINKED(destRel));
-    return 'linked';
+  const block = normalizeEol(content);
+  if (!pathIsContained(projectRoot, dest)) return void ctx.warnings.push(LINKED(destRel));
+  const write = (text) => {
+    const why = writeInProject(projectRoot, dest, text);
+    if (why) ctx.warnings.push(KEPT(why, destRel));
+  };
+  if (!fs.existsSync(dest)) return write(block);
+
+  const current = fs.readFileSync(dest, 'utf8');
+  // Our block takes the user's line endings, so a CRLF file stays all CRLF.
+  const eol = current.includes('\r\n') ? '\r\n' : '\n';
+  const start = current.indexOf(MARKER);
+  if (start === -1) {
+    return write(current + (current.endsWith('\n') ? eol : eol + eol) + block.replace(/\n/g, eol));
   }
-  if (fs.existsSync(dest)) {
-    const current = fs.readFileSync(dest, 'utf8');
-    if (current.includes(MARKER)) return 'present';
-    // The appended block takes the user's line endings, so a CRLF file stays all CRLF.
-    const eol = current.includes('\r\n') ? '\r\n' : '\n';
-    const sep = current.endsWith('\n') ? eol : eol + eol;
-    const why = writeInProject(projectRoot, dest, current + sep + normalizeEol(content).replace(/\n/g, eol));
-    if (!why) return 'appended';
-    ctx?.warnings.push(KEPT(why, destRel));
-    return 'linked';
+  if (ctx.mode !== 'update') return;
+  const end = current.indexOf(MARKER_END, start);
+  const ours = end === -1 ? '' : current.slice(start, end + MARKER_END.length);
+  const found = normalizeEol(ours);
+  if (found === block.trimEnd()) return;
+  if (ctx.shipped?.get(toPosix(destRel))?.has(sha256(`${found}\n`))) {
+    return write(current.slice(0, start) + block.trimEnd().replace(/\n/g, eol) + current.slice(start + ours.length));
   }
-  const why = writeInProject(projectRoot, dest, normalizeEol(content));
-  if (!why) return 'written';
-  ctx?.warnings.push(KEPT(why, destRel));
-  return 'linked';
+  ctx.warnings.push(`kept (edited sdlc block, still the old rules): ${toPosix(destRel)} — delete it from ${MARKER} to ${MARKER_END}, then re-run update`);
 }
 
 export function installClaudeHooks(projectRoot, ctx) {
@@ -361,7 +337,6 @@ export function installClaudeHooks(projectRoot, ctx) {
 function installToolAdapters(projectRoot, tools, ctx) {
   if (tools.includes('claude')) {
     copyTree(path.join(PAYLOAD, 'adapters/claude/commands'), path.join('.claude', 'commands'), projectRoot, ctx);
-    copyTree(path.join(PAYLOAD, 'adapters/claude/skills'), path.join('.claude', 'skills'), projectRoot, ctx);
     copyTree(path.join(PAYLOAD, 'adapters/claude/agents'), path.join('.claude', 'agents'), projectRoot, ctx);
     installClaudeHooks(projectRoot, ctx);
   }
@@ -372,16 +347,16 @@ function installToolAdapters(projectRoot, tools, ctx) {
     installFile(projectRoot, path.join('.windsurf', 'rules', 'sdlc.md'), renderAdapter('adapters/windsurf.md'), ctx);
   }
   if (tools.includes('copilot')) {
-    appendWithMarker(projectRoot, path.join('.github', 'copilot-instructions.md'), renderAdapter('adapters/copilot.md'), ctx);
+    installMarkerBlock(projectRoot, path.join('.github', 'copilot-instructions.md'), renderAdapter('adapters/copilot.md'), ctx);
   }
   if (tools.includes('cline')) {
-    appendWithMarker(projectRoot, '.clinerules', renderAdapter('adapters/cline.md'), ctx);
+    installMarkerBlock(projectRoot, '.clinerules', renderAdapter('adapters/cline.md'), ctx);
   }
   if (tools.includes('gemini')) {
-    appendWithMarker(projectRoot, 'GEMINI.md', renderAdapter('adapters/gemini.md'), ctx);
+    installMarkerBlock(projectRoot, 'GEMINI.md', renderAdapter('adapters/gemini.md'), ctx);
   }
   if (tools.includes('agents-md')) {
-    appendWithMarker(projectRoot, 'AGENTS.md', renderAdapter('adapters/agents-md.md'), ctx);
+    installMarkerBlock(projectRoot, 'AGENTS.md', renderAdapter('adapters/agents-md.md'), ctx);
   }
   if (tools.includes('kimi')) {
     installFile(projectRoot, path.join('.kimi-code', 'AGENTS.md'), renderAdapter('adapters/kimi.md'), ctx);
@@ -400,7 +375,7 @@ function installToolAdapters(projectRoot, tools, ctx) {
 
 function scaffoldSdlc(projectRoot, tools, ctx) {
   const sdlcRoot = path.join(projectRoot, 'sdlc');
-  for (const dir of ['context/steering', 'specs', 'changes/archive', 'evals', '.state']) {
+  for (const dir of ['context/steering', 'specs', '.state']) {
     const abs = path.join(sdlcRoot, dir);
     if (!pathIsContained(projectRoot, abs)) {
       ctx.warnings.push(LINKED(path.relative(projectRoot, abs)));
@@ -412,16 +387,6 @@ function scaffoldSdlc(projectRoot, tools, ctx) {
       if (err.code !== 'EACCES' && err.code !== 'EPERM') throw err;
       ctx.warnings.push(KEPT('not writable', path.relative(projectRoot, abs)));
     }
-  }
-
-  // git does not track empty directories, so changes/archive/ vanishes for
-  // anyone who clones before the first change ships. Not manifested: an empty
-  // marker is nothing for prune to reclaim or for the installer to warn about.
-  // A dangling link there reads as absent to existsSync; writeInProject refuses it.
-  const gitkeep = path.join(sdlcRoot, 'changes', 'archive', '.gitkeep');
-  if (!fs.existsSync(gitkeep)) {
-    const why = writeInProject(projectRoot, gitkeep, '');
-    if (why) ctx.warnings.push(KEPT(why, path.relative(projectRoot, gitkeep)));
   }
 
   // Seeds are user-owned from birth: created once, never manifested/overwritten.
@@ -544,15 +509,13 @@ function printInitSummary(tools, ctx, style, symbols, { configExisted, toolsAdde
   console.log(`  ${style.green(symbols.tick)} ${style.bold('SDLC Setup Complete')}`);
   console.log('');
   line(`Tools: ${tools.length ? tools.map(toolName).join(', ') : style.dim('none (framework only)')}`);
-  if (s.commands || s.skills || s.agents) {
-    line(`${s.commands} commands, ${s.skills} skills and ${s.agents} agents in .claude/`);
-  }
+  if (s.commands || s.agents) line(`${s.commands} commands and ${s.agents} agent in .claude/`);
   for (const a of s.adapters.filter((a) => a.tool !== 'claude')) {
     line(`Rules for ${toolName(a.tool)}: ${a.path}`);
   }
-  if (s.kimiSkills) line(`${s.kimiSkills} skills in .kimi-code/skills/ — run one with \`/skill:sdlc-<stage>\``);
+  if (s.kimiSkills) line(`${s.kimiSkills} skills in .kimi-code/skills/ — start with \`/skill:sdlc-pr\``);
   line(`${s.hooks} hooks in sdlc/.hooks/`);
-  line(`Playbook: sdlc/.playbook/ (${s.playbook} stages + ${s.templates} templates)`);
+  line(`Playbook: sdlc/.playbook/ (${s.playbook} files + ${s.templates} templates)`);
   const configNote = toolsAdded?.length
     ? ` (recorded ${toolsAdded.map(toolName).join(', ')})`
     : configExisted ? ' (kept)' : '';
@@ -710,22 +673,19 @@ export function cmdUpdate(projectRoot, args) {
   else ctx.shipped = shipped.paths;
   scaffoldSdlc(projectRoot, tools, ctx);
   installToolAdapters(projectRoot, tools, ctx);
-  // `update` is how an existing project acquires hooks that journal under .state/, and
-  // that whole design rests on the entry being there. Re-assert it: a project whose
-  // .gitignore never had it, or lost it, would otherwise start reporting telemetry as
-  // untracked noise — the same symptom in a subtler form.
+  // Re-assert it: a project whose .gitignore lost the entry would show our state as untracked noise.
   ensureGitignore(projectRoot, ctx);
 
   // Prune: old-manifest entries no longer in the payload, guarded six ways.
-  const { stale, rejected, overCap } = computeStale(oldManifest, new Set(ctx.manifest.keys()));
+  const { stale, rejected, unproven, overCap } = computeStale(oldManifest, new Set(ctx.manifest.keys()), ctx.shipped);
   for (const r of rejected) ctx.warnings.push(`prune rejected: ${r.path} (${r.reason})`);
   let pruned = 0;
   if (overCap && !args.force) {
-    ctx.warnings.push(`prune skipped: ${stale.length} stale files exceed the blast cap (${PRUNE_BLAST_CAP}) — re-run with --force after reviewing`);
+    ctx.warnings.push(`prune skipped: ${unproven} stale files no release accounts for exceed the blast cap (${PRUNE_BLAST_CAP}) — re-run with --force after reviewing`);
   } else {
     const realRoot = fs.realpathSync.native(projectRoot);
     const nominalRoot = path.resolve(projectRoot);
-    for (const { path: relPath, hash } of stale) {
+    for (const { path: relPath, hashes } of stale) {
       const abs = path.join(projectRoot, relPath);
       if (!fs.existsSync(abs)) continue;
       if (hasSymlinkSegment(nominalRoot, abs)) {
@@ -733,7 +693,7 @@ export function cmdUpdate(projectRoot, args) {
         continue;
       }
       const diskHash = sha256(normalizeEol(fs.readFileSync(abs, 'utf8')));
-      if (diskHash !== hash) { ctx.warnings.push(`prune kept (modified): ${relPath}`); continue; }
+      if (!hashes.has(diskHash)) { ctx.warnings.push(`prune kept (modified): ${relPath}`); continue; }
       const realAbs = fs.realpathSync.native(abs);
       if (!containedIn(realRoot, realAbs)) { ctx.warnings.push(`prune rejected: ${relPath} (escapes project)`); continue; }
       try {
@@ -741,7 +701,7 @@ export function cmdUpdate(projectRoot, args) {
       } catch (err) {
         if (err.code !== 'EACCES' && err.code !== 'EPERM') throw err;
         // Still ours and still on disk: keep its record so a later run can prune it.
-        ctx.manifest.set(relPath, hash);
+        ctx.manifest.set(relPath, diskHash);
         ctx.warnings.push(`prune kept (not writable): ${relPath}`);
         continue;
       }
@@ -755,7 +715,8 @@ export function cmdUpdate(projectRoot, args) {
   }
 
   writeManifestFile(projectRoot, ctx.manifest, ctx);
-  for (const w of ctx.warnings) console.warn(`  ${w}`);
+  for (const w of ctx.warnings) console.warn(shownLines(`  ${w}`));
+  reportLeftovers(sdlcRoot);
   const written = (ctx.stats.written ?? 0) + (ctx.stats.updated ?? 0);
   const kept = ctx.stats.kept ?? 0;
   const reclaimed = ctx.stats.reclaimed ?? 0;
@@ -763,6 +724,20 @@ export function cmdUpdate(projectRoot, args) {
     + ` · written: ${written}${reclaimed ? ` · ${reclaimed} reclaimed` : ''} · kept: ${kept} · pruned: ${pruned}`);
   reportVersionMove(wasAt);
   return { pruned, written, kept, reclaimed, warnings: ctx.warnings };
+}
+
+// What this update deliberately left alone: user-owned rules that still describe a removed command,
+// and change folders of the flow 1.0.0 replaced. Said here, because nothing else reads them now.
+function reportLeftovers(sdlcRoot) {
+  const stale = validateContext(sdlcRoot).filter((i) => i.msg.includes('removed in 1.0.0'));
+  if (stale.length) console.warn(formatIssues(stale));
+  const changesDir = path.join(sdlcRoot, 'changes');
+  if (!fs.existsSync(changesDir)) return;
+  const open = fs.readdirSync(changesDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && d.name.toLowerCase() !== 'archive').map((d) => d.name);
+  if (!open.length) return;
+  console.warn(shownLines(`⚠ ${open.length} open change(s) in sdlc/changes/ (${open.join(', ')}) — kept, but the 1.0.0 flow does not read them.`
+    + ' Continue each with /sdlc:pr, or merge a finished Delta with `npx @warnyin/sdlc@0.33.1 archive <id>`.'));
 }
 
 // An update that moves the project backwards is still an update — it just must never look
@@ -803,448 +778,6 @@ export function cmdChangelog(projectRoot, args = {}) {
   console.log(sliceChangelog(readOwnChangelog(), { since, upTo: pkgVersion() }));
 }
 
-// ---------- status ----------
-
-export function readChanges(sdlcRoot) {
-  return listChangeDirs(sdlcRoot).map((dir) => {
-    const changePath = path.join(dir, 'change.md');
-    const id = path.basename(dir);
-    if (!fs.existsSync(changePath)) return { id, tier: '?', status: '?', title: '(missing change.md)' };
-    const raw = fs.readFileSync(changePath, 'utf8');
-    const { data, body } = parseFrontmatter(raw);
-    const title = body.match(/^# Change:\s*(.+)$/m)?.[1] ?? '';
-    return { id, tier: data.tier ?? '?', status: data.status ?? '?', title };
-  });
-}
-
-// A missing or unreadable change.md has no figure: no tasks, no percent.
-function changeProgress(sdlcRoot, id) {
-  try {
-    return progressOf(fs.readFileSync(path.join(sdlcRoot, 'changes', id, 'change.md'), 'utf8'));
-  } catch {
-    return { done: 0, total: 0, percent: null };
-  }
-}
-
-export function cmdStatus(projectRoot, { json = false, all = false } = {}) {
-  const sdlcRoot = path.join(projectRoot, 'sdlc');
-  requireSdlc(sdlcRoot);
-  const archiveDir = path.join(sdlcRoot, 'changes', 'archive');
-  const archived = fs.existsSync(archiveDir)
-    ? fs.readdirSync(archiveDir, { withFileTypes: true }).filter((d) => d.isDirectory()).length
-    : 0;
-
-  // Relations are additive: the array keeps the order and the fields it already had, and a
-  // project using none of this reads exactly as it did before, with empty values.
-  const relations = analyze(sdlcRoot);
-  const changes = readChanges(sdlcRoot).map((c) => {
-    const node = relations.byId.get(c.id);
-    return {
-      ...c,
-      blockedBy: node?.blockedBy ?? [],
-      spawnedFrom: node?.spawnedFrom ?? [],
-      parked: node?.parked ?? null,
-      waitedOnBy: node?.waitedOnBy ?? [],
-      // Appended after the fields JSON readers already had, so their order holds.
-      progress: changeProgress(sdlcRoot, c.id),
-    };
-  });
-
-  const resolved = resolveActive(sdlcRoot, { sessionId: process.env.CLAUDE_CODE_SESSION_ID });
-  const current = resolved && (resolved.source === 'session' || resolved.source === 'project')
-      && changes.some((c) => c.id === resolved.change)
-    ? { id: resolved.change, source: resolved.source }
-    : null;
-
-  const parkedCount = changes.filter((c) => c.parked).length;
-  const order = relations.order;
-  const next = nextWork(changes, current, order);
-
-  const orderedChanges = current
-    ? [changes.find((c) => c.id === current.id), ...changes.filter((c) => c.id !== current.id)]
-    : changes;
-
-  // JSON is a machine contract: `current` names the id, so the list keeps its order.
-  if (json) {
-    console.log(JSON.stringify({ changes, archived, current, parked: parkedCount, order, next }, null, 2));
-  } else if (!changes.length) {
-    console.log(`No active changes (${archived} archived). Start one with /sdlc:new or /sdlc:auto.`);
-  } else {
-    // Parked is out of the way by default and reachable with --all: stepping aside is the
-    // whole point, and a listing that still shows it has not let the change step aside.
-    for (const c of orderedChanges.filter((c) => all || !c.parked)) {
-      let marker = '';
-      if (current && c.id === current.id) {
-        marker = current.source === 'session' ? '  ← this session' : '  ← last set for project';
-      } else if (current?.source === 'session') {
-        // Only a pointer this session wrote can say what is NOT this session's; the
-        // project pointer is someone's last choice, so claiming the rest would be a guess.
-        marker = '  (not this session)';
-      }
-      // The frees-count rides the human listing, not only the JSON: the ordering rule is
-      // doctrine a model reads off `status`, and a count nobody sees decides nothing.
-      const waiting = c.blockedBy.length ? `  ⇠ waiting on ${c.blockedBy.join(', ')}` : '';
-      const frees = !c.blockedBy.length && c.waitedOnBy.length ? `  ⇢ frees ${c.waitedOnBy.length}` : '';
-      // The reason is prose out of a user-writable file: escaped and capped like any other
-      // untrusted value, so a listing cannot be repainted or reordered by what someone typed.
-      const parked = c.parked ? `  ⏸ parked: ${escapeEntry(c.parked, 60)}` : '';
-      console.log(`${shownLines(`${c.id}  [${c.tier}/${c.status}]  ${c.title}`)}${progressSuffix(c.progress)}${waiting}${frees}${parked}${marker}`);
-    }
-    console.log(`${changes.length} active · ${archived} archived${parkedCount ? ` · ${parkedCount} parked` : ''}`);
-  }
-  return { changes, archived, current, parked: parkedCount, order, next };
-}
-
-// What to actually work on. A change that is waiting hands the answer to what it waits on;
-// everything else answers for itself, and with nothing set the ranking decides.
-function nextWork(changes, current, order) {
-  const pick = (id) => (id ? { id } : null);
-  const node = current ? changes.find((c) => c.id === current.id) : null;
-  if (node && node.blockedBy.length) {
-    const open = node.blockedBy.find((b) => changes.some((c) => c.id === b));
-    return pick(open ?? node.blockedBy[0]);
-  }
-  if (node && !node.parked) return pick(node.id);
-  return pick(order[0]);
-}
-
-// ---------- observe ----------
-
-export function cmdObserve(projectRoot, { json = false } = {}) {
-  const sdlcRoot = path.join(projectRoot, 'sdlc');
-  requireSdlc(sdlcRoot);
-  const report = buildReport(sdlcRoot);
-  console.log(json ? JSON.stringify(report, null, 2) : renderReport(report));
-  return report;
-}
-
-// ---------- skills ----------
-
-// Reports the machine, not a change, so it needs no sdlc/ folder. JSON stays on one line:
-// the opening playbook pipes it straight into the model's context.
-export function cmdSkills(projectRoot, { json = false } = {}) {
-  const inventory = scanInventory(projectRoot);
-  if (json) console.log(JSON.stringify(inventory));
-  else console.log(inventory.entries.length ? renderInventory(inventory) : 'no skills or agents installed');
-  return inventory;
-}
-
-// ---------- archive (= mechanical part of ship) ----------
-
-// The CLI's own events go to the same out-of-tree stream the hooks append to, so the
-// ship event does not become the one write that dirties the tree.
-export function appendJournal(sdlcRoot, changeId, event) {
-  const target = liveJournalPath(sdlcRoot, changeId);
-  if (!target || !pathIsContained(path.dirname(sdlcRoot), target)) return false;
-  appendEvent(target, { ts: new Date().toISOString(), ...event });
-  return true;
-}
-
-// Every path archive reads out of the change folder into tracked files, writes, moves or
-// removes is checked BEFORE the first write — the installer's rule (lib/safe-path.mjs): each
-// existing segment, dangling links included, must really be inside the project.
-function refuseOutside(projectRoot, paths, outcome = 'nothing was merged') {
-  for (const p of paths) {
-    if (!pathIsContained(projectRoot, p)) throw new Error(outsideProject(projectRoot, p, outcome));
-  }
-}
-
-// Late-archive guards (issue #19): what a change's journal says about its review and contract,
-// read before anything is written. Warnings only — a late archive still ships, but says so.
-const eventName = (e) => String(e.event ?? '').trim().toLowerCase();
-const timeOf = (e) => (typeof e.ts === 'string' ? Date.parse(e.ts) : NaN);
-
-// `files` is a positive integer written in plain digits; a JSON number reads as its decimal
-// string, and anything else — empty, signed, padded with zeros, another type — is no count.
-function filesCount(value) {
-  const text = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : null;
-  return text !== null && /^[1-9][0-9]*$/.test(text);
-}
-
-function reviewWarning(events, id) {
-  const last = events.filter((e) => eventName(e) === 'review' && !('skipped' in e)).at(-1);
-  if (!last) return null;
-  if (!('files' in last)) return `${id}: the last review note does not say what the panel saw (no files=)`;
-  return filesCount(last.files) ? null : `${id}: no review panel saw the change's code (review files= is not a count above 0)`;
-}
-
-// A contract counts only with a parseable `ts` strictly before every build; a build with no
-// parseable `ts` counts as the earliest, so a missing time never silences the warning.
-function contractWarning(events, id, tier) {
-  if (tier === 'vibe') return null;
-  const contracts = events.filter((e) => eventName(e) === 'contract');
-  if (!contracts.length) return `${id}: no contract was recorded before the build`;
-  const builds = events.filter((e) => eventName(e) === 'build')
-    .map((e) => (Number.isFinite(timeOf(e)) ? timeOf(e) : -Infinity));
-  const firstBuild = builds.length ? Math.min(...builds) : Infinity;
-  const early = contracts.some((e) => Number.isFinite(timeOf(e)) && timeOf(e) < firstBuild);
-  return early ? null : `${id}: the contract came after the build`;
-}
-
-export function cmdArchive(projectRoot, changeId, { strict = true } = {}) {
-  const sdlcRoot = path.join(projectRoot, 'sdlc');
-  requireSdlc(sdlcRoot);
-  if (!changeId) throw new Error('usage: warnyin-sdlc archive <change-id>');
-  // Refuse before anything is read or written. An id like `a/../b` resolves to a real
-  // folder, so without this it would ship — merging specs and moving the folder — and
-  // only then fail on the journal paths that do gate the id, reporting a completed
-  // ship as an error.
-  if (!isSafeChangeId(changeId)) {
-    throw new Error(`"${changeId}" is not a valid change id — one path segment, no separators`);
-  }
-  const changeDir = path.join(sdlcRoot, 'changes', changeId);
-  if (!fs.existsSync(changeDir)) throw new Error(`change "${changeId}" not found`);
-
-  // Atomicity: the archive destination must be checked BEFORE any write —
-  // otherwise a same-day id collision would mutate specs and stamp the change
-  // while reporting failure.
-  const date = new Date().toISOString().slice(0, 10);
-  const destDir = path.join(sdlcRoot, 'changes', 'archive', `${date}-${changeId}`);
-  const evalsSrc = path.join(changeDir, 'contract', 'evals.md');
-  const liveJournal = liveJournalPath(sdlcRoot, changeId);
-  refuseOutside(projectRoot, [
-    path.join(changeDir, 'change.md'), sealedJournalPath(changeDir), evalsSrc,
-    path.join(destDir, 'journal.ndjson'), liveJournal,
-  ]);
-  // `init` scaffolds changes/archive/, but git does not track empty directories:
-  // it is absent for anyone who cloned before the first change shipped. Prepare
-  // it here, with the other destination checks, so a bad archive path fails
-  // while the specs are still untouched instead of ENOENT-ing at the rename.
-  fs.mkdirSync(path.dirname(destDir), { recursive: true });
-  if (fs.existsSync(destDir)) {
-    throw new Error(`archive target already exists: ${toPosix(path.relative(projectRoot, destDir))} — nothing was merged`);
-  }
-
-  // Read here, before validation and the merge, so the warnings are out even if a refusal follows.
-  const { data: front } = parseFrontmatter(fs.readFileSync(path.join(changeDir, 'change.md'), 'utf8'));
-  const journalEvents = readChangeJournal(sdlcRoot, changeId);
-  const lateWarnings = [reviewWarning(journalEvents, changeId), contractWarning(journalEvents, changeId, front.tier)]
-    .filter(Boolean);
-  for (const w of lateWarnings) console.error(shownLines(`⚠ ${w}`));
-
-  const issues = validateAll(sdlcRoot, { strict, changeId });
-  const errors = issues.filter((i) => i.level === 'error');
-  if (errors.length) {
-    console.error(formatIssues(errors));
-    throw new Error(`validate --strict failed with ${errors.length} error(s) — not archiving`);
-  }
-
-  // Relations, while nothing has been written yet. A still-waiting change does not ship, and
-  // the changes waiting on this one are READ here: after the rename there is nothing left to
-  // read, and nothing down there may throw.
-  const relations = analyze(sdlcRoot);
-  const self = relations.byId.get(changeId);
-  if (self?.parked) {
-    throw new Error(`"${changeId}" is parked (${escapeEntry(self.parked, 60)}) — unpark it before shipping; nothing was merged`);
-  }
-  if (self && self.blockedBy.length) {
-    throw new Error(`"${changeId}" is still waiting on: ${self.blockedBy.join(', ')} — nothing was merged`);
-  }
-  const impact = shipImpact(relations, changeId);
-  // An unreadable neighbour makes the report incomplete, not the merge wrong. Saying so beats
-  // refusing every ship in the project over a folder this change has nothing to do with.
-  for (const msg of relations.readErrors) console.error(shownLines(`⚠ ${msg}`));
-
-  const changeText = fs.readFileSync(path.join(changeDir, 'change.md'), 'utf8');
-  const { deltas, errors: parseErrors } = parseDelta(changeText);
-  if (parseErrors.length) throw new Error(`delta parse errors: ${parseErrors.join('; ')} — nothing was merged`);
-
-  // Phase 1: compute every merge before writing anything (all-or-nothing).
-  const merged = [];
-  const driftWarnings = [];
-  const hasEvals = hasEntry(evalsSrc);
-  refuseOutside(projectRoot, deltas.flatMap((d) => [
-    path.join(sdlcRoot, 'specs', d.capability, 'spec.md'),
-    ...(hasEvals ? [path.join(sdlcRoot, 'evals', d.capability, 'rubric.md')] : []),
-  ]));
-  for (const d of deltas) {
-    const specPath = path.join(sdlcRoot, 'specs', d.capability, 'spec.md');
-    const specText = fs.existsSync(specPath) ? fs.readFileSync(specPath, 'utf8') : null;
-    const result = mergeDelta(specText, d.ops, d.capability);
-    if (!result.ok) throw new Error(`spec merge failed for "${d.capability}": ${result.errors.join('; ')}`);
-    driftWarnings.push(...result.warnings);
-    merged.push({ specPath, content: result.content, capability: d.capability });
-  }
-
-  // A MODIFIED body replaces the requirement wholesale, so it can carry away a
-  // scenario the spec still promised. That is allowed — but it is said out loud
-  // here, while the change folder is still readable, not discovered in a diff
-  // after the folder moved under changes/archive/.
-  for (const w of driftWarnings) console.error(shownLines(`⚠ ${w}`));
-
-  // Phase 2: write specs, promote evals, stamp status, move to archive.
-  for (const m of merged) writeFileNormalized(projectRoot, m.specPath, m.content);
-
-  if (fs.existsSync(evalsSrc)) {
-    for (const m of merged) {
-      const rubricDest = path.join(sdlcRoot, 'evals', m.capability, 'rubric.md');
-      if (!hasEntry(rubricDest)) {
-        writeFileNormalized(projectRoot, rubricDest, fs.readFileSync(evalsSrc, 'utf8'));
-      }
-    }
-  }
-
-  const stamped = changeText.replace(/^status:\s*.*$/m, 'status: shipped');
-  writeFileNormalized(projectRoot, path.join(changeDir, 'change.md'), stamped);
-  appendJournal(sdlcRoot, changeId, { event: 'ship', change: changeId, specs: merged.map((m) => m.capability) });
-
-  // Telemetry stays out of the tree for the whole life of the change and becomes
-  // tracked exactly once — here, in the ship commit — so no session can dirty it and no
-  // appended tail can conflict.
-  //
-  // Read before the move, write after it. For an open change `sealedJournalPath` and
-  // `legacyJournalPath` are the SAME file, so sealing first would leave the merged
-  // union sitting at the legacy path if the rename then failed (EPERM/EBUSY on Windows
-  // is the realistic way); the retry would merge that union with the still-present live
-  // stream and double every event. Reading first and writing into `destDir` means a
-  // failed rename has consumed nothing.
-  const sealed = readChangeJournal(sdlcRoot, changeId);
-
-  // Checked again at the move itself: a link swapped in since the preflight would carry the
-  // whole change folder out of the project, and rename has no O_NOFOLLOW.
-  // The specs are merged and change.md is stamped by now, so this refusal says so instead.
-  refuseOutside(projectRoot, [destDir, path.join(changeDir, 'change.md')],
-    'the specs ARE merged and change.md is stamped shipped, but the change folder was not moved: remove the link, then move it under changes/archive/ by hand');
-  fs.renameSync(changeDir, destDir);
-
-  // Past the point of no return: specs are merged and the folder has moved. Nothing
-  // below may throw, or a completed ship reports as a failure and the human retries
-  // into "change not found".
-  try {
-    // Empty only if the id was never journalled at all — the ship event above normally
-    // guarantees at least one entry. An empty file would be worse than none.
-    if (sealed.length) {
-      writeFileNormalized(projectRoot, sealedJournalPath(destDir), serializeJournal(sealed));
-    }
-    if (!pathIsContained(projectRoot, liveJournal)) throw new Error(outsideProject(projectRoot, liveJournal, 'not removed'));
-    fs.rmSync(liveJournal, { force: true });
-  } catch (err) {
-    console.error(shownLines(`⚠ shipped, but the journal was not fully sealed: ${err.message}`));
-  }
-
-  // The pointers name a folder that has just moved. Release them so no session's focus or
-  // telemetry keeps following a change that shipped. Never throws.
-  clearPointersFor(sdlcRoot, changeId);
-
-  console.log(`shipped: ${escapeEntry(changeId, Infinity)}`);
-  for (const m of merged) console.log(`  spec merged: specs/${m.capability}/spec.md`);
-  if (driftWarnings.length) {
-    console.log(`  ⚠ ${driftWarnings.length} scenario warning(s) above — re-read the spec diff before pushing`);
-  }
-  if (lateWarnings.length) {
-    console.log(`  ⚠ ${lateWarnings.length} late-archive warning(s) above — name each in the digest`);
-  }
-  console.log(`  archived: changes/archive/${date}-${escapeEntry(changeId, Infinity)}/`);
-  // Counted before the merge, rendered now. Nothing here may fail the ship: it has happened.
-  try {
-    const lines = renderShipImpact(impact);
-    if (lines.length) {
-      const parked = impact.stillParked.length ? ` · ${impact.stillParked.length} parked` : '';
-      console.log(`  ${impact.freed.length} freed · ${impact.waiting.length} still waiting${parked}`);
-    }
-    for (const line of lines) console.log(`  ${line}`);
-  } catch (err) {
-    console.error(shownLines(`⚠ shipped, but the waiting changes could not be reported: ${err.message}`));
-  }
-  return { archived: `${date}-${changeId}`, specs: merged.map((m) => m.capability), warnings: driftWarnings };
-}
-
-// ---------- artifact (stamp the Design basis an artifact was made from) ----------
-
-export function cmdArtifact(projectRoot, positionals) {
-  const [changeId, name] = positionals;
-  const sdlcRoot = path.join(projectRoot, 'sdlc');
-  requireSdlc(sdlcRoot);
-  if (positionals.length !== 2) throw new Error('usage: warnyin-sdlc artifact <change-id> <name>');
-  const { file, error } = resolveChangeFile(sdlcRoot, changeId, 'stamp');
-  if (error) throw new Error(error);
-  // A folder name from a cloned repo can carry control or bidi characters: this command's own
-  // messages echo it escaped, as resolveChangeFile's refusals above do.
-  const shown = escapeEntry(changeId);
-  const nameError = artifactNameError(name);
-  if (nameError) throw new Error(`cannot stamp "${shown}": ${nameError}`);
-
-  const refuse = (why) => new Error(`cannot stamp "${shown}": artifact/${name} ${why} — nothing was written`);
-  const dir = path.join(path.dirname(file), 'artifact');
-  const { state, code } = artifactFileState(path.dirname(file), name);
-  if (state === 'no-folder') throw new Error(`cannot stamp "${shown}": the artifact/ folder (holding artifact/${name}) is missing — nothing was written`);
-  // Validate's words for the same state: the file or its folder exists but lstat failed.
-  if (state === 'unreadable') throw refuse(`cannot be checked (${escapeEntry(code)})`);
-  if (state === 'bad-folder' || !isRealPathInside(sdlcRoot, dir)) {
-    throw new Error(`cannot stamp "${shown}": artifact/ (holding artifact/${name}) is not a real directory inside this project — nothing was written`);
-  }
-  if (state === 'missing') throw refuse('is missing');
-  if (state === 'symlink') throw refuse('is a symlink');
-  if (state !== 'ok') throw refuse('is not a regular file');
-
-  let before;
-  try { before = fs.readFileSync(file, 'utf8'); } catch { throw new Error(`cannot stamp "${shown}": change.md could not be read for artifact/${name} — nothing was written`); }
-  if (!hasBasisSections(before)) throw refuse('has nothing for a basis to depict (no ## Design and no ## Delta: section)');
-  const basis = artifactBasis(before);
-  const stamped = stampArtifacts(before, name, basis);
-  if (stamped.error) throw new Error(`cannot stamp "${shown}": artifact/${name} — ${stamped.error}`);
-  // Validate's cap rule (capForChange reads an unknown tier as standard). Only a stamp that adds
-  // lines is refused: a re-stamp of a listed line keeps the stale hint usable on a file already over its cap.
-  const { data } = parseFrontmatter(before);
-  const cap = capForChange(data.tier);
-  const grown = countEffectiveLines(stamped.text);
-  if (grown > countEffectiveLines(before) && grown > cap) {
-    throw refuse(`would push change.md past its cap of ${cap} lines — trim change.md, then re-run`);
-  }
-  const proof = readArtifacts(stamped.text).filter((e) => e.path === `artifact/${name}`);
-  if (proof.length !== 1 || proof[0].basis !== basis) {
-    throw refuse('— the stamp would not read back (is ## Artifacts inside an unclosed code fence?)');
-  }
-  // Like park's commit(): the cause is named, never swallowed.
-  const failed = (why) => new Error(`cannot stamp "${shown}": the write of artifact/${name} to change.md ${why}`);
-  if (stamped.text !== before) {
-    let wrote;
-    try { wrote = writeFileContained(sdlcRoot, file, stamped.text); } catch (err) { throw failed(`failed (${escapeEntry(err.code ?? err.message)})`); }
-    if (!wrote) throw failed('was refused — change.md does not really resolve inside this project');
-  }
-  let entries;
-  try { entries = readArtifacts(fs.readFileSync(file, 'utf8')); } catch (err) { throw failed(`could not be re-read (${escapeEntry(err.code ?? err.message)})`); }
-  const mine = entries.filter((e) => e.path === `artifact/${name}`);
-  if (mine.length !== 1 || mine[0].basis !== basis) throw failed('did not hold on re-read');
-  console.log(`stamped: artifact/${name} · basis: ${basis} (${shown})`);
-}
-
-// ---------- overlap (what other env branches hold that this change names) ----------
-
-export function cmdOverlap(projectRoot, changeId, { json = false } = {}) {
-  const sdlcRoot = path.join(projectRoot, 'sdlc');
-  requireSdlc(sdlcRoot);
-  if (!changeId) throw new Error('usage: warnyin-sdlc overlap <change-id> [--json]');
-  const shown = escapeEntry(changeId, Infinity);
-  if (!isSafeChangeId(changeId) || changeId.toLowerCase() === 'archive') {
-    throw new Error(`"${shown}" is not a valid change id — one path segment, no separators`);
-  }
-  if (!fs.existsSync(path.join(sdlcRoot, 'changes', changeId, 'change.md'))) throw new Error(`change "${shown}" not found`);
-  const { state, refs } = overlapConfig(projectRoot);
-  if (state !== 'list') {
-    if (json) console.log(JSON.stringify({ refs: [] }));
-    else console.log(`overlapBranches is not ${state === 'unset' ? 'set' : 'a list'} in sdlc/config.yaml — nothing to compare`);
-    return;
-  }
-  const report = overlapReport(projectRoot, refs, [changeId]).map((r) => {
-    const found = r.results.get(changeId);
-    return { ref: r.ref, age: r.age, skipped: r.skipped, ignored: found?.ignored ?? 0, hits: found?.hits ?? [] };
-  });
-  if (json) { console.log(JSON.stringify({ refs: report })); return; }
-  const show = (s) => escapeEntry(s, Infinity);
-  for (const r of report) {
-    if (r.skipped) { console.log(`${show(r.ref)}: skipped (${r.skipped})`); continue; }
-    console.log(`${show(r.ref)} (${show(r.age)})`);
-    if (r.hits.length === 0) console.log('  no overlap');
-    for (const h of r.hits) {
-      const who = h.kind === 'spec' ? h.kind : `${h.kind} ${show(h.id)}`;
-      const names = h.requirements.map(show).join(', ');
-      console.log(`  ${who} · ${show(h.capability)}${names ? `: ${names}` : ''}`);
-    }
-    if (r.ignored) console.log(`  ${r.ignored} ignored`);
-  }
-}
-
 // ---------- shared ----------
 
 function requireSdlc(sdlcRoot) {
@@ -1255,7 +788,7 @@ function requireSdlc(sdlcRoot) {
 
 function runValidate(projectRoot, args) {
   const validator = path.join(PKG_ROOT, 'scripts', 'validate.mjs');
-  const spawnArgs = [validator, ...(args._.slice(1)), ...(args.strict ? ['--strict'] : []), '--root', projectRoot];
+  const spawnArgs = [validator, ...(args.strict ? ['--strict'] : []), '--root', projectRoot];
   const res = spawnSync(process.execPath, spawnArgs, { stdio: 'inherit' });
   process.exitCode = res.status ?? 0;
 }
@@ -1266,7 +799,7 @@ function pkgVersion() {
   return JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8')).version;
 }
 
-const HELP = `@warnyin/sdlc — spec-driven AI-SDLC framework
+const HELP = `@warnyin/sdlc — one task, one reviewed pull request
 
 usage: warnyin-sdlc <command> [options]
 
@@ -1274,16 +807,12 @@ usage: warnyin-sdlc <command> [options]
   update [--tool ...] [--force]     refresh payload-owned files, prune stale ones (guarded)
                                     --force needs a terminal, or WARNYIN_SDLC_FORCE=1
   changelog [--since X.Y.Z]         what this package changes above a version (writes nothing)
-  validate [id] [--strict]          structural validation (caps, delta grammar, gates)
-  status [--json] [--all]           list active changes and their stage (--all includes parked)
-  observe [--json]                  tokens/cost per change, residency, steering hits, drift flags
-  archive <id>                      merge delta specs into living specs and archive the change
-  artifact <id> <name>              stamp artifact/<name> with the Design basis it was made from
-  overlap <id> [--json]             what the overlapBranches refs hold that this change's Delta names
-  skills [--json]                   list installed Claude skills/agents (project + user) for lens resolution
+  validate [--strict]               check rules, steering, harness and spec size (--strict: warnings fail)
   version | --version | -v          print the installed framework version
   help                              this text
 `;
+
+const REMOVED_COMMANDS = ['status', 'observe', 'archive', 'artifact', 'overlap', 'skills'];
 
 export async function main(argv = process.argv.slice(2), projectRoot = process.cwd()) {
   const args = parseArgs(argv);
@@ -1297,15 +826,12 @@ export async function main(argv = process.argv.slice(2), projectRoot = process.c
     else if (cmd === 'update') cmdUpdate(projectRoot, args);
     else if (cmd === 'changelog') cmdChangelog(projectRoot, args);
     else if (cmd === 'validate') runValidate(projectRoot, args);
-    else if (cmd === 'status') cmdStatus(projectRoot, { json: args.json, all: args.all });
-    else if (cmd === 'observe') cmdObserve(projectRoot, { json: args.json });
-    else if (cmd === 'archive') cmdArchive(projectRoot, args._[1]);
-    else if (cmd === 'artifact') cmdArtifact(projectRoot, args._.slice(1));
-    else if (cmd === 'overlap') cmdOverlap(projectRoot, args._[1], { json: args.json });
-    else if (cmd === 'skills') cmdSkills(projectRoot, { json: args.json });
+    else if (REMOVED_COMMANDS.includes(cmd)) {
+      throw new Error(`"${cmd}" was removed in 1.0.0 — for a change opened before it, run \`npx @warnyin/sdlc@0.33.1 ${cmd}\``);
+    }
     else { console.error(`unknown command: ${cmd}`); console.log(HELP); process.exitCode = 2; }
   } catch (err) {
-    // A refusal can quote a change id or a line of change.md; it is printed escaped.
+    // A refusal can quote a file name; it is printed escaped.
     console.error(shownLines(err.message ?? err));
     process.exitCode = 1;
   }

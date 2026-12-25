@@ -1,4 +1,4 @@
-// Contract rows for init-ponytail-offer: sdlc/changes/init-ponytail-offer/contract/tests.md.
+// /sdlc:init step 2b offers the ponytail plugin; the README shows the same settings.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,13 +14,13 @@ const V = 'If one of them already has another value, keep that value and tell th
 const P = 'If that file is not valid JSON, leave it untouched and tell the human.';
 const C = 'After a yes, step 3 also adds this rule to the constitution:';
 const F = 'Tell the human to restart the session and, if the plugin is not active, to type the two commands themselves:';
-const R = 'Minimal-code guidance SHALL NOT drop a contract row, test or guard.';
+const R = 'Minimal-code guidance SHALL NOT drop a test or a guard.';
 const COMMANDS = ['/plugin marketplace add DietrichGebert/ponytail', '/plugin install ponytail@ponytail'];
 
 const SETTINGS = {
   extraKnownMarketplaces: { ponytail: { source: { source: 'github', repo: 'DietrichGebert/ponytail' } } },
   enabledPlugins: { 'ponytail@ponytail': true },
-  env: { PONYTAIL_SUBAGENT_MATCHER: '^sdlc-builder$' },
+  env: { PONYTAIL_SUBAGENT_MATCHER: '^(?!sdlc-reviewer$)' },
 };
 
 const step2b = () => nonEmpty(step(payload('playbook', 'init.md'), '2b'), 'init.md step 2b');
@@ -48,12 +48,13 @@ test('row 2: init.md step 2b carries exactly the three settings', () => {
   assert.deepEqual(onlyJsonBlock(step2b(), 'init.md step 2b'), SETTINGS);
 });
 
-test('row 3: the matcher reaches sdlc-builder and no other shipped agent', () => {
+test('row 3: the matcher reaches builders but never our reviewer', () => {
   // `i` because ponytail compiles the matcher that way.
   const matcher = new RegExp(onlyJsonBlock(step2b(), 'init.md step 2b').env.PONYTAIL_SUBAGENT_MATCHER, 'i');
-  const agents = fs.readdirSync(path.join(PKG_ROOT, 'payload', 'adapters', 'claude', 'agents'))
-    .map((f) => path.basename(f, '.md'));
-  assert.deepEqual(agents.filter((a) => matcher.test(a)), ['sdlc-builder']);
+  const agents = fs.readdirSync(path.join(PKG_ROOT, 'payload', 'adapters', 'claude', 'agents')).map((f) => path.basename(f, '.md'));
+  assert.deepEqual(agents, ['sdlc-reviewer']);
+  assert.equal(matcher.test('sdlc-reviewer'), false);
+  assert.equal(matcher.test('general-purpose'), true);
 });
 
 test('row 4: init and update keep the ponytail settings and unrelated keys', (t) => {

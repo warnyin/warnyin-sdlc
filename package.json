@@ -1,7 +1,7 @@
 {
   "name": "@warnyin/sdlc",
-  "version": "0.33.1",
-  "description": "Spec-driven, AI-driven SDLC framework — token-lean specs, contract-first changes, autonomous pipeline with managed hooks. Operationalizes the Day-1 'New SDLC with Vibe Coding' work process.",
+  "version": "1.0.0",
+  "description": "One task, one reviewed pull request: a small SDLC framework for coding agents, with living specs, managed hooks and one flow for every change.",
   "type": "module",
   "bin": {
     "warnyin-sdlc": "bin/cli.mjs"

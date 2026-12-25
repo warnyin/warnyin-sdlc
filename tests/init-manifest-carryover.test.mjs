@@ -64,7 +64,7 @@ test('init-manifest-carryover: row 2 - stale-but-owned file is refreshed by upda
   assert.equal(res1.status, 0, `first init failed: ${res1.stderr}`);
 
   const manifestPath = path.join(dir, 'sdlc', '.state', 'manifest');
-  const claudeFile = '.claude/commands/sdlc/new.md';
+  const claudeFile = '.claude/commands/sdlc/pr.md';
   const claudePath = path.join(dir, claudeFile);
   const currentPayloadContent = fs.readFileSync(claudePath, 'utf8');
 
@@ -112,13 +112,13 @@ test('init-manifest-carryover: row 3 - install summary counts only what this run
   const res1 = runCli(dir, ['init', '--tool', 'claude']);
   assert.equal(res1.status, 0, `first init failed: ${res1.stderr}`);
 
-  // printInitSummary prints "<n> commands, <n> skills and <n> agents in .claude/" — and only
+  // printInitSummary prints "<n> commands and <n> agent in .claude/" — and only
   // when those counts are non-zero. It counts ctx.manifest.keys(), which is why the fix must
   // merge at WRITE time instead of seeding ctx.manifest: seeding it would make this run report
   // a .claude/ tree it never installed. Positive control first, so the negative below cannot
   // pass vacuously.
   const firstSummary = res1.stdout + res1.stderr;
-  assert.match(firstSummary, /\d+ commands, \d+ skills and \d+ agents in \.claude\//,
+  assert.match(firstSummary, /\d+ commands and \d+ agent in \.claude\//,
     'positive control: the claude install does report its counts');
 
   const res2 = runCli(dir, ['init', '--tool', 'kimi']);
@@ -126,7 +126,7 @@ test('init-manifest-carryover: row 3 - install summary counts only what this run
   const secondSummary = res2.stdout + res2.stderr;
 
   assert.match(secondSummary, /Rules for Kimi Code/, 'the kimi run reports what it did install');
-  assert.doesNotMatch(secondSummary, /commands, \d+ skills and \d+ agents in \.claude\//,
+  assert.doesNotMatch(secondSummary, /commands and \d+ agent in \.claude\//,
     'a run that installed only kimi must not report claude counts it merely carried forward');
 });
 
@@ -162,7 +162,7 @@ test('init-manifest-carryover: row 4 - init --tool none preserves all entries', 
 
 // ========== Contract Row 5 ==========
 // Integration: given a project inited with --tool claude whose
-// .claude/commands/sdlc/new.md has been deleted, when init --tool kimi runs,
+// .claude/commands/sdlc/pr.md has been deleted, when init --tool kimi runs,
 // then that entry is still in the manifest, and a later update writes the file back
 test('init-manifest-carryover: row 5 - deleted file entry survives and is restored by update', (t) => {
   const dir = makeTempProject(t);
@@ -172,7 +172,7 @@ test('init-manifest-carryover: row 5 - deleted file entry survives and is restor
   assert.equal(res1.status, 0, `first init failed: ${res1.stderr}`);
 
   // Delete a claude file
-  const deletedFile = '.claude/commands/sdlc/new.md';
+  const deletedFile = '.claude/commands/sdlc/pr.md';
   const deletedPath = path.join(dir, deletedFile);
   assert.ok(fs.existsSync(deletedPath), `precondition: ${deletedFile} should exist after init`);
   fs.rmSync(deletedPath);

@@ -1,13 +1,13 @@
 # Spec: playbook-budgets
 
 ## Purpose
-<!-- one or two lines; commands grep this header first (progressive disclosure) -->
+How long the files an agent reads on every task may grow.
 
 ## Requirements
 
 ### Requirement: Payload line budgets have one source
-The system SHALL state the line budgets of `new.md`, `rules-card.md`, `auto.md`, `autopilot.md`
-and Claude command stubs in `lib/caps.mjs`, and every test that checks a payload file against a
+The system SHALL state the line budgets of `pr.md`, `rules-card.md` and Claude
+command stubs in `lib/caps.mjs`, and every test that checks a payload file against a
 line budget SHALL read it from `CAPS`, never from a number literal.
 
 #### Scenario: the budgets hold

@@ -1,7 +1,7 @@
 ---
-description: Warnyin SDLC workflow rules (spec-driven, contract-first)
+description: Warnyin SDLC workflow rules (one task, one reviewed PR)
 alwaysApply: true
 ---
-Stage playbooks: `sdlc/.playbook/` (start at README.md) — read the stage playbook before acting.
+Playbooks: `sdlc/.playbook/` (start at README.md) — follow `pr.md` for every task.
 
 {{RULES_CARD}}
