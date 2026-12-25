@@ -1,0 +1,92 @@
+// Contract rows for init-ponytail-offer: sdlc/changes/init-ponytail-offer/contract/tests.md.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { makeTempProject, runCli, PKG_ROOT } from './helpers.mjs';
+import { payload, step, assertRule, assertSentence, nonEmpty, oneLine } from './rule-pins.mjs';
+
+const Q = 'Claude Code only: ask whether to enable ponytail, a third-party plugin that pushes for smaller diffs; it is optional and sdlc works fully without it.';
+const K = 'Skip the question when `.claude/settings.json` already names `ponytail@ponytail`, on or off.';
+const N = 'Offer two options, `yes` and `no`, and read the answer trimmed and case-folded: anything but `yes` writes nothing for ponytail.';
+const M = 'On yes, merge these keys into `.claude/settings.json`, keeping every key and value already there:';
+const V = 'If one of them already has another value, keep that value and tell the human.';
+const P = 'If that file is not valid JSON, leave it untouched and tell the human.';
+const C = 'After a yes, step 3 also adds this rule to the constitution:';
+const F = 'Tell the human to restart the session and, if the plugin is not active, to type the two commands themselves:';
+const R = 'Minimal-code guidance SHALL NOT drop a contract row, test or guard.';
+const COMMANDS = ['/plugin marketplace add DietrichGebert/ponytail', '/plugin install ponytail@ponytail'];
+
+const SETTINGS = {
+  extraKnownMarketplaces: { ponytail: { source: { source: 'github', repo: 'DietrichGebert/ponytail' } } },
+  enabledPlugins: { 'ponytail@ponytail': true },
+  env: { PONYTAIL_SUBAGENT_MATCHER: '^sdlc-builder$' },
+};
+
+const step2b = () => nonEmpty(step(payload('playbook', 'init.md'), '2b'), 'init.md step 2b');
+
+function readmeSection() {
+  const text = fs.readFileSync(path.join(PKG_ROOT, 'README.md'), 'utf8').replace(/\r\n/g, '\n');
+  return nonEmpty(text.split('### Optional: use it with ponytail\n')[1]?.split(/^## /m)[0], 'README ponytail section');
+}
+
+function onlyJsonBlock(text, where) {
+  const blocks = [...text.matchAll(/```json\r?\n([\s\S]*?)```/g)];
+  assert.equal(blocks.length, 1, `${where} must hold exactly one JSON block`);
+  return JSON.parse(blocks[0][1]);
+}
+
+const readSettings = (dir) => fs.readFileSync(path.join(dir, '.claude', 'settings.json'), 'utf8');
+
+test('row 1: init.md step 2b asks once, writes only on yes, and keeps existing settings', () => {
+  for (const rule of [Q, K, N, M, V, P, `${C} \`${R}\``, `${F} \`${COMMANDS[0]}\`, then \`${COMMANDS[1]}\``]) {
+    assertRule(step2b(), rule, 'init.md step 2b');
+  }
+});
+
+test('row 2: init.md step 2b carries exactly the three settings', () => {
+  assert.deepEqual(onlyJsonBlock(step2b(), 'init.md step 2b'), SETTINGS);
+});
+
+test('row 3: the matcher reaches sdlc-builder and no other shipped agent', () => {
+  // `i` because ponytail compiles the matcher that way.
+  const matcher = new RegExp(onlyJsonBlock(step2b(), 'init.md step 2b').env.PONYTAIL_SUBAGENT_MATCHER, 'i');
+  const agents = fs.readdirSync(path.join(PKG_ROOT, 'payload', 'adapters', 'claude', 'agents'))
+    .map((f) => path.basename(f, '.md'));
+  assert.deepEqual(agents.filter((a) => matcher.test(a)), ['sdlc-builder']);
+});
+
+test('row 4: init and update keep the ponytail settings and unrelated keys', (t) => {
+  const dir = makeTempProject(t);
+  const mine = {
+    extraKnownMarketplaces: { ...SETTINGS.extraKnownMarketplaces, other: { source: { source: 'github', repo: 'a/b' } } },
+    enabledPlugins: { ...SETTINGS.enabledPlugins, 'x@other': false },
+    env: { ...SETTINGS.env, MINE: '1' },
+  };
+  fs.mkdirSync(path.join(dir, '.claude'));
+  fs.writeFileSync(path.join(dir, '.claude', 'settings.json'), JSON.stringify(mine));
+  for (const args of [['init', '--tool', 'claude'], ['update']]) {
+    const r = runCli(dir, args);
+    assert.equal(r.status, 0, r.stderr);
+    const { hooks, ...kept } = JSON.parse(readSettings(dir));
+    assert.ok(hooks.SessionStart, `${args[0]} must merge our hooks`);
+    assert.deepEqual(kept, mine, `after ${args[0]}`);
+  }
+});
+
+test('row 5: README gives the same settings, rule and commands', () => {
+  assert.deepEqual(onlyJsonBlock(readmeSection(), 'README'), SETTINGS);
+  const text = oneLine(readmeSection());
+  for (const s of [`add this rule to \`sdlc/context/constitution.md\`: \`${R}\``, ...COMMANDS.map((c) => `\`${c}\``)]) {
+    assert.ok(text.includes(s), `README must give ${s}`);
+  }
+});
+
+test('row 6: a plain init enables nothing and installs the question', (t) => {
+  const dir = makeTempProject(t);
+  const r = runCli(dir, ['init', '--tool', 'claude']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!readSettings(dir).includes('ponytail'));
+  const installed = step(fs.readFileSync(path.join(dir, 'sdlc', '.playbook', 'init.md'), 'utf8'), '2b');
+  for (const s of [Q, N]) assertSentence(installed, s, 'installed init.md step 2b');
+});

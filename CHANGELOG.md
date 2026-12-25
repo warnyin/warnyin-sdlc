@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **`/sdlc:init` offers the ponytail plugin**: in Claude Code the interview asks once whether to enable
+  [ponytail](https://github.com/DietrichGebert/ponytail), a third-party plugin that pushes for smaller diffs. It is
+  optional, and anything but a yes writes nothing. A yes enables it in `.claude/settings.json`, scoped to
+  `sdlc-builder` so its rules stay out of the contract and review subagents. Already ran `/sdlc:init`? The README
+  section "Optional: use it with ponytail" has the settings.
+
 ## 0.33.1 (2026-12-12)
 
 - **No user-facing change.** The update-notice tests no longer time the SessionStart hook against an
