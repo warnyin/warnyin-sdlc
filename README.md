@@ -42,8 +42,9 @@ Then in your coding agent:
    At most three rounds, then it stops and asks.
 5. **Report**: what was fixed, what was rejected and why, what was not checked. You merge; it never does.
 
-It needs the [GitHub CLI](https://cli.github.com), signed in. Without it the same steps end in a reviewed
-local branch instead of a PR.
+It works with GitHub through [`gh`](https://cli.github.com) and with GitLab, self-managed included, through
+[`glab`](https://docs.gitlab.com/cli/), where the PR is a merge request. Install the one for your host and
+sign in (`gh auth login` or `glab auth login`). Without either, the same steps end in a reviewed local branch.
 
 ```
 sdlc/
