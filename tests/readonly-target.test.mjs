@@ -189,7 +189,7 @@ test('row 8: a scaffold folder that cannot be created is kept with a warning, an
   const root = makeTempProject(t);
   assert.equal(runCli(root, ['init', '--tool', 'claude']).status, 0);
   const sdlc = path.join(root, 'sdlc');
-  fs.rmSync(path.join(sdlc, 'evals'), { recursive: true, force: true });
+  fs.rmSync(path.join(sdlc, 'specs'), { recursive: true, force: true });
   fs.chmodSync(sdlc, 0o555);
   let res;
   try {
@@ -198,8 +198,8 @@ test('row 8: a scaffold folder that cannot be created is kept with a warning, an
     fs.chmodSync(sdlc, 0o755);
   }
   assert.equal(res.status, 0, res.stdout + res.stderr);
-  assert.match(res.stdout + res.stderr, /kept \(not writable, not written\): sdlc\/evals/);
-  assert.ok(!fs.existsSync(path.join(sdlc, 'evals')));
+  assert.match(res.stdout + res.stderr, /kept \(not writable, not written\): sdlc\/specs/);
+  assert.ok(!fs.existsSync(path.join(sdlc, 'specs')));
 });
 
 test('row 9: init keeps a read-only file it would write, warns, and finishes with a manifest', (t) => {
