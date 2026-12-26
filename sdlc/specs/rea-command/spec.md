@@ -21,10 +21,20 @@ the install steps and stop.
 - WHEN REA's MCP tools are not available
 - THEN the human gets the steps for their tool and nothing is downloaded or written
 
+#### Scenario: REA's own skill says otherwise
+- WHEN REA's skill tells the agent to run its CLI, `npx`, setup or update
+- THEN the command does not, and uses the MCP tools only
+
 ### Requirement: The human answers for the target
 The system SHALL ask whether the human owns the target or is authorized to examine it, unless they said so,
-and SHALL ask before each step that runs, attaches to, records or drives it.
+and SHALL ask before each step that runs, changes, attaches to, records or drives it, touches a device or
+sends a request to a live system. It SHALL refuse work that bypasses a license check, DRM, anti-cheat, a
+login or bot protection, or that copies protected code or assets.
 
 #### Scenario: no clear yes
 - WHEN the answer is anything but a clear yes
 - THEN the command stops before any analysis
+
+#### Scenario: a license check to bypass
+- WHEN the question is how to get past a program's license check
+- THEN the command refuses, also when the human owns a copy
