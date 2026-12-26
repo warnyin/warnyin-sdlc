@@ -5,7 +5,7 @@ import path from 'node:path';
 import { makeTempProject, runCli, PKG_ROOT } from './helpers.mjs';
 import { CAPS } from '../lib/caps.mjs';
 
-const COMMANDS = ['feedback', 'init', 'new', 'steer', 'update'];
+const COMMANDS = ['feedback', 'init', 'new', 'rea', 'steer', 'update'];
 const AGENTS = ['sdlc-reviewer'];
 const HOOKS = ['_shared.mjs', '_update-notice.mjs', 'check-update.mjs', 'gate.mjs', 'guard-writes.mjs',
   'inject-context.mjs', 'validate-artifact.mjs'];

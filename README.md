@@ -97,6 +97,7 @@ warnyin-sdlc version | --version    print the installed framework version
 | Command | What it does |
 |---|---|
 | `/sdlc:new` | one task, from request to a reviewed PR |
+| `/sdlc:rea` | find out how a built app, site or binary works, through [REA](https://github.com/morluto/rea) (a separate install) |
 | `/sdlc:init` | interview, then write the constitution and harness (once per project) |
 | `/sdlc:steer` | change the rules the agent always or sometimes loads |
 | `/sdlc:update` | see and apply a newer version |

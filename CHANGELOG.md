@@ -28,6 +28,9 @@ reviewed pull request.
   [ponytail](https://github.com/DietrichGebert/ponytail), a third-party plugin that pushes for smaller
   diffs. It is optional, and anything but a yes writes nothing. With it, `/sdlc:new` reviews with ponytail's
   own review skill.
+- **New command `/sdlc:rea <target> <question>`**: find out how a built app, website or binary works, with the
+  evidence for each claim, through [REA](https://github.com/morluto/rea). REA is a separate third-party tool:
+  the command never installs it, it gives you the steps. It asks whether you may examine the target first.
 
 **Before you update**: finish open changes, or merge a finished one later with
 `npx @warnyin/sdlc@0.33.1 archive <id>`. A script or CI job that calls a removed CLI command must drop it.
