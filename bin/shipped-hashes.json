@@ -154,6 +154,9 @@
   ".claude/commands/sdlc/pr.md": [
    "dfcd32318ef0bbefb89b34504c1210cb2701426a3688b6217c702207ff8314c3"
   ],
+  ".claude/commands/sdlc/rea.md": [
+   "db9ee0d0366cd817f61cefa22a43e5a3b53cbbf73b2d917912f4c71da81b4316"
+  ],
   ".claude/commands/sdlc/review.md": [
    "7071e1374b54d688b0a2ada1cbdb1a065a1ac771b2b9c2cd9dc90af909e5ccac",
    "8eead838b1c0fd2dfc49d32f7e17ba96a0a2563ab27d59166159788d9497af7c",
@@ -273,6 +276,9 @@
   ],
   ".kimi-code/skills/sdlc-pr/SKILL.md": [
    "256b7049a30c4545414f07f834ec8708439c9a37a3b539beef0b8d3447ad3d4a"
+  ],
+  ".kimi-code/skills/sdlc-rea/SKILL.md": [
+   "cc2f413de152de86b65c60638e4a77a6359a5b1ea49ce5017143a38e4d50a1eb"
   ],
   ".kimi-code/skills/sdlc-review/SKILL.md": [
    "d3c4057f982124cd20366187e7ca3777442fffc66c7e7db73211f95fd46af205"
@@ -551,6 +557,7 @@
    "945f081a8367790eb0506c0093a6fedd045423ea52230fae4d9fae9e293f6e3e",
    "9f330dee2054e31e590d4fac5927da11670d6aae450780557bc9090e1b83b902",
    "ae3746d94e96d28051a3a977ba2f317ec6380280d21efa763bae8e0f9a88cc17",
+   "cea5b095d64ef3070a6192a670307de61d4a2bbef4aa004883db7ba9e2dc380b",
    "f968762c99c433928521172ad8c67b6c60fa1fb7a7ec12d584f4cd0a7d6f9315"
   ],
   "sdlc/.playbook/auto.md": [
@@ -653,6 +660,9 @@
   "sdlc/.playbook/principles.md": [
    "74b5c609b6059adab2fc7d9333dbb950329c0bce915e8f7c6ecb1e67de413d98",
    "c9570eaf69bb3b465195c1d77ed27995ec589f0ae04164497caab13fdd24e095"
+  ],
+  "sdlc/.playbook/rea.md": [
+   "19eb7ac66665da5acaaff9d29e2ec0a7da624850aabe29f5c8d6f74ec945afe5"
   ],
   "sdlc/.playbook/review.md": [
    "159d315c083c5beddca7dd696511859313b677905a11c112bbd27952c465f1fb",
