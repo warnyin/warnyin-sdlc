@@ -78,6 +78,8 @@ to a Claude Code project, merge this into `.claude/settings.json` (`update` keep
 These settings enable the plugin but do not install it. On each machine, run
 `claude plugin marketplace add DietrichGebert/ponytail`, then
 `claude plugin install ponytail@ponytail --scope project` in the project, and restart the session.
+Without `claude` in the shell, type `/plugin marketplace add DietrichGebert/ponytail`, then
+`/plugin install ponytail@ponytail`, in the session.
 The matcher keeps ponytail's rules out of the `sdlc-reviewer` agent. When ponytail is installed, `/sdlc:new` reviews with its `ponytail-review` skill
 instead. Your main session still gets its rules, so add this rule to `sdlc/context/constitution.md`:
 `Minimal-code guidance SHALL NOT drop a test or a guard.`

@@ -10,10 +10,15 @@ The human approves the rules the agent then works under.
 2b. Claude Code only: ask whether to download, install and enable ponytail, a third-party plugin that
    pushes for smaller diffs; it is optional and sdlc works fully without it. Look at
    `ponytail@ponytail` in `.claude/settings.json` first:
-   - Off there: skip the question and run nothing, because installing turns it back on.
+   - The file is not valid JSON: leave it untouched, skip the question, install nothing and tell the human.
+   - Off there or in `.claude/settings.local.json`: skip the question and run nothing, because
+     installing turns it back on.
+   - The `ponytail` marketplace there has another source: skip the question, install nothing and tell
+     the human which source it names.
    - On there: run `claude plugin list --json`. Skip the question when it lists `ponytail@ponytail`
-     with no `projectPath`, or with this project's. Otherwise say that the project enables it but
-     this machine does not have it, and ask.
+     with no `projectPath`, or with this project's. If the command fails, say that you could
+     not check, and ask. Otherwise say that the project enables it but this machine does not have it,
+     and ask.
 
    Offer two options, `yes` and `no`, and read the answer trimmed and case-folded: anything but
    `yes` writes and installs nothing for ponytail. On yes, merge these keys into
@@ -27,14 +32,16 @@ The human approves the rules the agent then works under.
      "env": { "PONYTAIL_SUBAGENT_MATCHER": "^(?!sdlc-reviewer$)" }
    }
    ```
-   - If one of them already has another value, keep that value and tell the human. If that file is
-     not valid JSON, leave it untouched, install nothing and tell the human.
+   - If one of them already has another value, keep that value and tell the human.
    - After a yes, step 3 also adds this rule to the constitution: `Minimal-code guidance SHALL NOT
      drop a test or a guard.`
    - Then install it from the project root: `claude plugin marketplace add DietrichGebert/ponytail`,
      then `claude plugin install ponytail@ponytail --scope project`. If either fails, show its error,
-     give the human both commands to run, and continue.
-   - Tell the human to restart the session, so the plugin loads.
+     give the human both commands to run, and continue. Without `claude` in the shell, give
+     `/plugin marketplace add DietrichGebert/ponytail`, then `/plugin install ponytail@ponytail`, to
+     type in the session.
+   - Tell the human to restart the session once the plugin is installed; a restart alone does not
+     install it.
 3. Open the gate: `node sdlc/.hooks/gate.mjs open-steer`, then write:
    - `sdlc/context/constitution.md` — replace template placeholders; ≤30 lines;
      SHALL/SHALL NOT rules only, stack facts ≤3 lines.
