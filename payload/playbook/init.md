@@ -7,12 +7,17 @@ The human approves the rules the agent then works under.
 2. Interview the user briefly (≤6 questions): what the project is, hard rules the
    agent must never break, the test and lint commands, and the risk areas
    (security, payments, stored data, anything irreversible).
-2b. Claude Code only: ask whether to enable ponytail, a third-party plugin that pushes for smaller
-   diffs; it is optional and sdlc works fully without it. Skip the question when
-   `.claude/settings.json` already names `ponytail@ponytail`, on or off. Offer two options, `yes`
-   and `no`, and read the answer trimmed and case-folded: anything but `yes` writes nothing for
-   ponytail. On yes, merge these keys into `.claude/settings.json`, keeping every key and value
-   already there:
+2b. Claude Code only: ask whether to download, install and enable ponytail, a third-party plugin that
+   pushes for smaller diffs; it is optional and sdlc works fully without it. Look at
+   `ponytail@ponytail` in `.claude/settings.json` first:
+   - Off there: skip the question and run nothing, because installing turns it back on.
+   - On there: run `claude plugin list --json`. Skip the question when it lists `ponytail@ponytail`
+     with no `projectPath`, or with this project's. Otherwise say that the project enables it but
+     this machine does not have it, and ask.
+
+   Offer two options, `yes` and `no`, and read the answer trimmed and case-folded: anything but
+   `yes` writes and installs nothing for ponytail. On yes, merge these keys into
+   `.claude/settings.json`, keeping every key and value already there:
    ```json
    {
      "extraKnownMarketplaces": {
@@ -23,12 +28,13 @@ The human approves the rules the agent then works under.
    }
    ```
    - If one of them already has another value, keep that value and tell the human. If that file is
-     not valid JSON, leave it untouched and tell the human.
+     not valid JSON, leave it untouched, install nothing and tell the human.
    - After a yes, step 3 also adds this rule to the constitution: `Minimal-code guidance SHALL NOT
      drop a test or a guard.`
-   - Tell the human to restart the session and, if the plugin is not active, to type the two
-     commands themselves: `/plugin marketplace add DietrichGebert/ponytail`, then
-     `/plugin install ponytail@ponytail`.
+   - Then install it from the project root: `claude plugin marketplace add DietrichGebert/ponytail`,
+     then `claude plugin install ponytail@ponytail --scope project`. If either fails, show its error,
+     give the human both commands to run, and continue.
+   - Tell the human to restart the session, so the plugin loads.
 3. Open the gate: `node sdlc/.hooks/gate.mjs open-steer`, then write:
    - `sdlc/context/constitution.md` — replace template placeholders; ≤30 lines;
      SHALL/SHALL NOT rules only, stack facts ≤3 lines.

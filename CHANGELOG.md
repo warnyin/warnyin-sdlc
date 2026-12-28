@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **A yes to ponytail in `/sdlc:init` now installs it.** It used to write the project settings only, so
+  Claude Code said the plugin "isn't installed here". The question also comes back for a teammate whose
+  clone enables ponytail on a machine that does not have it.
+
 ## 1.0.0 (2026-12-26)
 
 **Breaking.** The staged pipeline is gone. Every task, of any size, now takes one flow that ends in a

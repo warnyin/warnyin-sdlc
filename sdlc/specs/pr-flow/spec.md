@@ -49,14 +49,27 @@ is, with a merge request in place of the pull request, else a reviewed local bra
 - THEN the plan says so and names the missing login, and nothing is pushed
 
 ### Requirement: Init offers the ponytail plugin and never requires it
-The system SHALL have `/sdlc:init` ask, in Claude Code only, whether to enable the third-party ponytail
-plugin, skipping the question when `.claude/settings.json` already names it. Only the answer `yes`, trimmed
-and case-folded, SHALL write anything, and no value already in the settings SHALL be replaced.
+The system SHALL have `/sdlc:init` ask, in Claude Code only, whether to install and enable the third-party
+ponytail plugin, skipping the question when `.claude/settings.json` turns it off, or turns it on and this
+machine has it for this project. Only the answer `yes`, trimmed and case-folded, SHALL write or install
+anything, and no value already in the settings SHALL be replaced.
+
+#### Scenario: the human accepts
+- WHEN the answer is `yes`
+- THEN the settings are merged, the plugin is installed for this project, and the human is told to restart
+
+#### Scenario: the project enables it but this machine does not have it
+- WHEN a teammate runs `/sdlc:init` in a clone whose settings turn ponytail on
+- THEN they are asked whether to install it, instead of the question being skipped
+
+#### Scenario: the install fails
+- WHEN either install command fails
+- THEN its error and both commands are shown, and init continues
 
 #### Scenario: the human declines or does not answer
 - WHEN the answer is anything but `yes`
-- THEN nothing is written for ponytail and init continues
+- THEN nothing is written or installed for ponytail and init continues
 
 #### Scenario: the settings file cannot be parsed
 - WHEN `.claude/settings.json` is not valid JSON
-- THEN it is left untouched and the human is told
+- THEN it is left untouched, nothing is installed and the human is told
