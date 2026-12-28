@@ -50,8 +50,8 @@ is, with a merge request in place of the pull request, else a reviewed local bra
 
 ### Requirement: Init offers the ponytail plugin and never requires it
 The system SHALL have `/sdlc:init` ask, in Claude Code only, whether to install and enable the third-party
-ponytail plugin, skipping the question when `.claude/settings.json` turns it off, or turns it on and this
-machine has it for this project. Only the answer `yes`, trimmed and case-folded, SHALL write or install
+ponytail plugin, skipping the question when the project or local settings turn it off, when the project
+takes it from another source, or when the project turns it on and this machine has it. Only the answer `yes`, trimmed and case-folded, SHALL write or install
 anything, and no value already in the settings SHALL be replaced.
 
 #### Scenario: the human accepts
@@ -64,7 +64,8 @@ anything, and no value already in the settings SHALL be replaced.
 
 #### Scenario: the install fails
 - WHEN either install command fails
-- THEN its error and both commands are shown, and init continues
+- THEN its error and both commands are shown, the human is told to restart only once the plugin is installed,
+  and init continues
 
 #### Scenario: the human declines or does not answer
 - WHEN the answer is anything but `yes`
@@ -72,4 +73,4 @@ anything, and no value already in the settings SHALL be replaced.
 
 #### Scenario: the settings file cannot be parsed
 - WHEN `.claude/settings.json` is not valid JSON
-- THEN it is left untouched, nothing is installed and the human is told
+- THEN it is left untouched, the question is skipped, nothing is installed and the human is told
