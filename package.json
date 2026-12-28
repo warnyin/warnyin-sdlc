@@ -1,6 +1,6 @@
 {
   "name": "@warnyin/sdlc",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "One task, one reviewed pull request: a small SDLC framework for coding agents, with living specs, managed hooks and one flow for every change.",
   "type": "module",
   "bin": {

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 (2026-12-28)
 
 - **A yes to ponytail in `/sdlc:init` now installs it.** It used to write the project settings only, so
   Claude Code said the plugin "isn't installed here". The question also comes back for a teammate whose
