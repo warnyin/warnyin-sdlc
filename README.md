@@ -62,8 +62,8 @@ sdlc/
 
 [ponytail](https://github.com/DietrichGebert/ponytail) is a separate plugin that pushes the agent
 toward the smallest change that works. You do not need it: `/sdlc:new` already asks for the least
-code that works. `/sdlc:init` asks whether to enable it and sets it up only on a yes. To enable it
-later in a Claude Code project, merge this into `.claude/settings.json` (`update` keeps it):
+code that works. `/sdlc:init` asks whether to install it and does so only on a yes. To add it later
+to a Claude Code project, merge this into `.claude/settings.json` (`update` keeps it):
 
 ```json
 {
@@ -75,9 +75,10 @@ later in a Claude Code project, merge this into `.claude/settings.json` (`update
 }
 ```
 
-If the plugin is not active in a new session, run `/plugin marketplace add DietrichGebert/ponytail`,
-then `/plugin install ponytail@ponytail`. The matcher keeps ponytail's rules out of the
-`sdlc-reviewer` agent. When ponytail is installed, `/sdlc:new` reviews with its `ponytail-review` skill
+These settings enable the plugin but do not install it. On each machine, run
+`claude plugin marketplace add DietrichGebert/ponytail`, then
+`claude plugin install ponytail@ponytail --scope project` in the project, and restart the session.
+The matcher keeps ponytail's rules out of the `sdlc-reviewer` agent. When ponytail is installed, `/sdlc:new` reviews with its `ponytail-review` skill
 instead. Your main session still gets its rules, so add this rule to `sdlc/context/constitution.md`:
 `Minimal-code guidance SHALL NOT drop a test or a guard.`
 

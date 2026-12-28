@@ -6,16 +6,22 @@ import path from 'node:path';
 import { makeTempProject, runCli, PKG_ROOT } from './helpers.mjs';
 import { payload, step, assertRule, assertSentence, nonEmpty, oneLine } from './rule-pins.mjs';
 
-const Q = 'Claude Code only: ask whether to enable ponytail, a third-party plugin that pushes for smaller diffs; it is optional and sdlc works fully without it.';
-const K = 'Skip the question when `.claude/settings.json` already names `ponytail@ponytail`, on or off.';
-const N = 'Offer two options, `yes` and `no`, and read the answer trimmed and case-folded: anything but `yes` writes nothing for ponytail.';
+const Q = 'Claude Code only: ask whether to download, install and enable ponytail, a third-party plugin that pushes for smaller diffs; it is optional and sdlc works fully without it.';
+const LOOK = 'Look at `ponytail@ponytail` in `.claude/settings.json` first:';
+const OFF = 'Off there: skip the question and run nothing, because installing turns it back on.';
+const ON = 'On there: run `claude plugin list --json`.';
+const K = 'Skip the question when it lists `ponytail@ponytail` with no `projectPath`, or with this project\'s.';
+const A = 'Otherwise say that the project enables it but this machine does not have it, and ask.';
+const N = 'Offer two options, `yes` and `no`, and read the answer trimmed and case-folded: anything but `yes` writes and installs nothing for ponytail.';
 const M = 'On yes, merge these keys into `.claude/settings.json`, keeping every key and value already there:';
 const V = 'If one of them already has another value, keep that value and tell the human.';
-const P = 'If that file is not valid JSON, leave it untouched and tell the human.';
+const P = 'If that file is not valid JSON, leave it untouched, install nothing and tell the human.';
 const C = 'After a yes, step 3 also adds this rule to the constitution:';
-const F = 'Tell the human to restart the session and, if the plugin is not active, to type the two commands themselves:';
+const I = 'Then install it from the project root:';
+const F = 'If either fails, show its error, give the human both commands to run, and continue.';
+const T = 'Tell the human to restart the session, so the plugin loads.';
 const R = 'Minimal-code guidance SHALL NOT drop a test or a guard.';
-const COMMANDS = ['/plugin marketplace add DietrichGebert/ponytail', '/plugin install ponytail@ponytail'];
+const COMMANDS = ['claude plugin marketplace add DietrichGebert/ponytail', 'claude plugin install ponytail@ponytail --scope project'];
 
 const SETTINGS = {
   extraKnownMarketplaces: { ponytail: { source: { source: 'github', repo: 'DietrichGebert/ponytail' } } },
@@ -38,8 +44,8 @@ function onlyJsonBlock(text, where) {
 
 const readSettings = (dir) => fs.readFileSync(path.join(dir, '.claude', 'settings.json'), 'utf8');
 
-test('row 1: init.md step 2b asks once, writes only on yes, and keeps existing settings', () => {
-  for (const rule of [Q, K, N, M, V, P, `${C} \`${R}\``, `${F} \`${COMMANDS[0]}\`, then \`${COMMANDS[1]}\``]) {
+test('row 1: init.md step 2b asks, writes and installs only on yes, and keeps existing settings', () => {
+  for (const rule of [Q, LOOK, OFF, ON, K, A, N, M, V, P, `${C} \`${R}\``, `${I} \`${COMMANDS[0]}\`, then \`${COMMANDS[1]}\`.`, F, T]) {
     assertRule(step2b(), rule, 'init.md step 2b');
   }
 });
